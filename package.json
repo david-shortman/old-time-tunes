@@ -7,7 +7,9 @@
     "install:husky": "[ ! -d \"/node_modules/is-ci/\" ] || is-ci || [ ! -d \"/node_modules/husky/\" ] || husky install",
     "prepare": "npm run install:husky",
     "test:rules": "firebase emulators:exec --project demo-ott --only firestore,storage 'node --test tools/firebase/rules.test.mjs'",
-    "allow": "node tools/firebase/allow.mjs"
+    "allow": "node tools/firebase/allow.mjs",
+    "editor": "node tools/firebase/editor.mjs",
+    "drafts": "node tools/firebase/drafts.mjs"
   },
   "private": true,
   "dependencies": {

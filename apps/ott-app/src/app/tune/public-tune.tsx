@@ -72,7 +72,7 @@ export function PublicTune({ id }: { id: string }) {
   return (
     <main className={styles.page}>
       <nav className={styles.crumbs}>
-        <Link href="/?who=everyone">Everyone’s tunes</Link>
+        <Link href="/">All tunes</Link>
       </nav>
       <header>
         <h1>{tune.title}</h1>

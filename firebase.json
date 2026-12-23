@@ -71,6 +71,37 @@
           }
         ]
       }
+    ],
+    "rewrites": [
+      {
+        "source": "/tunes/*",
+        "destination": "/tunes/_.html"
+      },
+      {
+        "source": "/people/*",
+        "destination": "/people/_.html"
+      },
+      {
+        "source": "/places/*",
+        "destination": "/places/_.html"
+      }
+    ],
+    "redirects": [
+      {
+        "source": "/tunes",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/people",
+        "destination": "/",
+        "type": 302
+      },
+      {
+        "source": "/places",
+        "destination": "/",
+        "type": 302
+      }
     ]
   },
   "firestore": {

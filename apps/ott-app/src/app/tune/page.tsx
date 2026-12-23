@@ -169,7 +169,7 @@ function TuneView() {
     )
       return;
     await repo.remove(id);
-    router.push('/');
+    router.push('/mine');
   };
 
   if (tune === undefined)
@@ -192,7 +192,7 @@ function TuneView() {
   return (
     <main className={`${styles.page} ${fullEditor ? styles.wide : ''}`}>
       <nav className={styles.crumbs}>
-        <Link href="/">All tunes</Link>
+        <Link href="/mine">Your tunes</Link>
       </nav>
 
       <header className={styles.header}>

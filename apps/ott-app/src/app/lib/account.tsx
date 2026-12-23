@@ -25,6 +25,8 @@ type Account = {
   sync: SyncStatus | null;
   /** how many recordings this account may keep */
   room: number;
+  /** may edit the directory; the rules have the last word */
+  editor: boolean;
   sendLink: (email: string) => Promise<void>;
   /** the email the last link went to, if it was asked for in this browser */
   sentTo: () => string | null;
@@ -60,6 +62,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   );
   const [sync, setSync] = useState<SyncStatus | null>(null);
   const [room, setRoom] = useState(MAX_RECORDINGS);
+  const [editor, setEditor] = useState(false);
   const engine = useRef<SyncEngine | null>(null);
 
   useEffect(() => {
@@ -89,8 +92,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     const start = async () => {
       setOwner(uid);
       await store.adopt(uid);
-      const places = await roomFor(user);
+      const { places, editor: edits } = await standing(user);
+      if (gone) return;
       setRoom(places);
+      setEditor(edits);
       const remote = await openLibrary(places);
       if (gone || !remote) return;
       store.fetchAudio = (r) => remote.downloadAudio(r);
@@ -109,6 +114,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       engine.current = null;
       store.fetchAudio = null;
       setSync(null);
+      setEditor(false);
     };
     // the account, not the object Firebase hands us each time
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -164,6 +170,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       user,
       sync,
       room,
+      editor,
       sendLink,
       finish,
       isLink,
@@ -171,7 +178,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       signOut,
       sentTo: () => window.localStorage.getItem(EMAIL_KEY),
     }),
-    [user, sync, room, sendLink, finish, isLink, withGoogle, signOut]
+    [user, sync, room, editor, sendLink, finish, isLink, withGoogle, signOut]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -209,13 +216,16 @@ export function WhereItLives({ className }: { className?: string }) {
   );
 }
 
-/** Most people get the usual number. Ask Google for a fresh answer, so a raise shows up on the next visit. */
-async function roomFor(user: User): Promise<number> {
-  const token = await user
+/** What we've said about this account. Asks Google for a fresh answer, so a change shows up on the next visit. */
+async function standing(user: User) {
+  const { claims } = await user
     .getIdTokenResult(true)
     .catch(() => user.getIdTokenResult());
-  const places = Number(token.claims['places']);
-  return places > 0 ? places : MAX_RECORDINGS;
+  const places = Number(claims['places']);
+  return {
+    places: places > 0 ? places : MAX_RECORDINGS,
+    editor: claims['editor'] === true,
+  };
 }
 
 export function describe(

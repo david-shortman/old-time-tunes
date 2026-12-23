@@ -97,7 +97,7 @@ function Pile() {
         <>
           <h1>Everything has a name</h1>
           <p>New recordings wait here until you tell us what they are.</p>
-          <Link href="/" className={styles.main}>
+          <Link href="/mine" className={styles.main}>
             See the tunes
           </Link>
         </>

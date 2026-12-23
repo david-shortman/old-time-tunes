@@ -41,10 +41,10 @@ button { font: inherit; }
   body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   .tab-bar {
     position: fixed; z-index: 20; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 6px;
     background: var(--card); border: 1px solid var(--line); border-radius: 20px;
   }
-  .tab-bar a { min-height: 56px; display: grid; place-items: center; border-radius: 15px; color: var(--ink); font-weight: 700; text-decoration: none; text-align: center; line-height: 1.15; }
+  .tab-bar a { min-height: 56px; font-size: clamp(0.85rem, 4vw, 1rem); display: grid; place-items: center; border-radius: 15px; color: var(--ink); font-weight: 700; text-decoration: none; text-align: center; line-height: 1.15; }
   .tab-record[aria-current] { background: #f6d9cd; }
   .tab-name[aria-current] { background: var(--guess-soft); }
   .tab-tunes[aria-current] { background: var(--listen); }

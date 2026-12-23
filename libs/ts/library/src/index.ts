@@ -15,7 +15,7 @@ export {
   IndexedDbDraftStore,
   IndexedDbTuneRepository,
 } from './lib/indexeddb-repository';
-export { searchTunes, scoreTune } from './lib/search';
+export { searchListed, searchTunes, scoreTune } from './lib/search';
 export type { LibraryFilter } from './lib/search';
 export {
   groupTunes,
@@ -26,3 +26,4 @@ export {
   suggestNames,
 } from './lib/tunes';
 export type { NameChoice, Tune } from './lib/tunes';
+export * from './lib/directory';

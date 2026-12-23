@@ -143,14 +143,13 @@ test('public can be read by anyone and changed by no one else', async () => {
   );
   await assertSucceeds(getDoc(doc(db(null), 'recordings/r1')));
   await assertSucceeds(getDoc(doc(db(null), 'recordings/r1/body/current')));
-  await assertSucceeds(
+  const all = (d) =>
     getDocs(
-      query(
-        collection(db(null), 'recordings'),
-        where('visibility', '==', 'public')
-      )
-    )
-  );
+      query(collection(d, 'recordings'), where('visibility', '==', 'public'))
+    );
+  await assertFails(all(db(null))); // by its link only: nobody has listened to it yet
+  await assertFails(all(db('mallory')));
+  await assertSucceeds(all(db('ed', { editor: true })));
   const m = db('mallory');
   await assertFails(updateDoc(doc(m, 'recordings/r1'), { title: 'x' }));
   await assertFails(deleteDoc(doc(m, 'recordings/r1')));
@@ -314,4 +313,122 @@ test('limits: an account we gave more room gets exactly that much', async () => 
   await assertFails(upload(500));
   // and nobody else does
   await assertFails(save('mallory', rec('mallory', { id: 'r3', place: 10 })));
+});
+
+const ED = { editor: true };
+const entry = (kind, slug) => ({
+  kind,
+  slug,
+  json: '{"name":"x"}',
+  at: '2026-12-23',
+});
+
+test('the directory: drafts are for editors, what they publish is for everyone', async () => {
+  const draft = (uid, claims, id = 'tune-soldiers-joy') =>
+    setDoc(
+      doc(db(uid, claims), `directory/${id}`),
+      entry('tune', 'soldiers-joy')
+    );
+  await assertFails(draft('mallory'));
+  await assertFails(draft('mallory', { editor: 'yes' }));
+  await assertFails(draft(null));
+  await assertSucceeds(draft('ed', ED));
+  await assertFails(draft('ed', ED, 'tune-another-name')); // the address has to match
+  for (const uid of ['mallory', null]) {
+    await assertFails(getDoc(doc(db(uid), 'directory/tune-soldiers-joy')));
+    await assertFails(getDocs(collection(db(uid), 'directory')));
+    await assertFails(
+      setDoc(
+        doc(db(uid), 'published/tune-soldiers-joy'),
+        entry('tune', 'soldiers-joy')
+      )
+    );
+    await assertFails(
+      setDoc(doc(db(uid), 'published/_index'), { json: '[]', at: '' })
+    );
+  }
+  const d = db('ed', ED);
+  await assertSucceeds(
+    setDoc(doc(d, 'published/tune-soldiers-joy'), entry('tune', 'soldiers-joy'))
+  );
+  await assertSucceeds(
+    setDoc(doc(d, 'published/_index'), { json: '[]', at: '' })
+  );
+  await assertSucceeds(getDoc(doc(db(null), 'published/tune-soldiers-joy')));
+  await assertSucceeds(getDoc(doc(db(null), 'published/_index')));
+  await assertFails(
+    deleteDoc(doc(db('mallory'), 'published/tune-soldiers-joy'))
+  );
+});
+
+test('only editors flip the switches', async () => {
+  await assertFails(
+    setDoc(doc(db('mallory'), 'settings/site'), { offersOpen: true })
+  );
+  await assertSucceeds(
+    setDoc(doc(db('ed', ED), 'settings/site'), { offersOpen: true })
+  );
+  await assertSucceeds(getDoc(doc(db(null), 'settings/site')));
+});
+
+test('offers: your own public recording, answered by an editor', async () => {
+  const offer = (uid, over = {}, claims) =>
+    setDoc(doc(db(uid, claims), 'offers/r1'), {
+      recording: 'r1',
+      by: uid,
+      title: 'June Apple',
+      key: 'A modal',
+      tuning: 'AEAE (cross A)',
+      rights: 'mine',
+      rightsNote: '',
+      credit: 'Katie',
+      state: 'waiting',
+      reply: '',
+      at: '2026-12-23',
+      ...over,
+    });
+  await save('katie', rec('katie', { title: 'June Apple' }));
+  await assertFails(offer('katie')); // not open yet, and private
+  await setDoc(doc(db('ed', ED), 'settings/site'), { offersOpen: true });
+  await assertFails(offer('katie')); // still private
+  await updateDoc(doc(db('katie'), 'recordings/r1'), { visibility: 'public' });
+  await assertFails(offer('mallory')); // not theirs to offer
+  await assertFails(offer('katie', { by: 'mallory' }));
+  await assertFails(offer('katie', { rights: 'permission' })); // from whom?
+  await assertFails(offer('katie', { state: 'yes' }));
+  await assertSucceeds(offer('katie'));
+
+  const at = (uid, claims) => doc(db(uid, claims), 'offers/r1');
+  await assertFails(getDoc(at('mallory')));
+  await assertFails(updateDoc(at('katie'), { state: 'yes' }));
+  await assertFails(updateDoc(at('ed', ED), { credit: 'Ed' })); // theirs to say, not ours
+  await assertSucceeds(
+    updateDoc(at('ed', ED), { state: 'question', reply: 'Which tuning?' })
+  );
+  await assertFails(
+    updateDoc(at('katie'), { state: 'waiting', reply: 'changed' })
+  );
+  await assertSucceeds(
+    updateDoc(at('katie'), { state: 'waiting', tuning: 'AEAE (cross A)' })
+  );
+  await assertSucceeds(updateDoc(at('ed', ED), { state: 'yes', reply: '' }));
+  await assertFails(updateDoc(at('katie'), { credit: 'Someone else' })); // decided: ask again instead
+  await assertSucceeds(deleteDoc(at('katie')));
+});
+
+test('editors read and clear reports, and still cannot see what is private', async () => {
+  await save('katie', rec('katie', { title: 'x', visibility: 'public' }));
+  await setDoc(doc(db('mallory'), 'reports/r1_mallory'), {
+    recording: 'r1',
+    by: 'mallory',
+    reason: 'not theirs',
+    at: serverTimestamp(),
+  });
+  const d = db('ed', ED);
+  await assertSucceeds(getDocs(collection(d, 'reports')));
+  await assertFails(getDocs(collection(db('mallory'), 'reports')));
+  await assertSucceeds(deleteDoc(doc(d, 'reports/r1_mallory')));
+  await updateDoc(doc(db('katie'), 'recordings/r1'), { visibility: 'private' });
+  await assertFails(getDoc(doc(d, 'recordings/r1')));
+  await assertFails(updateDoc(doc(d, 'recordings/r1'), { title: 'y' }));
 });

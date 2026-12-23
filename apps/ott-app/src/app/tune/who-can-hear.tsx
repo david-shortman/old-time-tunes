@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { TuneRecord } from '@ot-tunes/library';
 import { accountsOn, useAccount } from '../lib/account';
 import { getRepository } from '../lib/repository';
+import { OfferIt } from './offer';
 import styles from './tune.module.css';
 
 type Props = { tune: TuneRecord; onChange: (next: TuneRecord) => void };
@@ -61,13 +62,13 @@ export function WhoCanHear({ tune, onChange }: Props) {
               Only me
             </button>
             <button aria-pressed={open} onClick={() => void set('public')}>
-              Anyone
+              Anyone with the link
             </button>
           </div>
           {open ? (
             <>
               <p>
-                Anyone can find it and play it, and see its name, key, tuning,
+                Anyone with the link can play it, and see its name, key, tuning,
                 who played it, where it was learned and your notes. Never your
                 email.
               </p>
@@ -93,6 +94,7 @@ export function WhoCanHear({ tune, onChange }: Props) {
                     : 'Making it public…'}
                 </p>
               )}
+              {ready && <OfferIt tune={tune} uid={user.uid} />}
             </>
           ) : (
             <p>Private to you.</p>

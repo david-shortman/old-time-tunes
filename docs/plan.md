@@ -118,7 +118,8 @@ anyone sees it.
 
 ## Order
 
-Each step is useful by itself.
+Each step is useful by itself. Where it stands on 2026-12-23: steps 1 to 4 are built, and none of them is done until its
+"done when" has happened. How the directory works is in [directory.md](directory.md).
 
 | | Step | Done when |
 |---|---|---|

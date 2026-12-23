@@ -71,4 +71,30 @@ describe('searchTunes', () => {
       'atb',
     ]);
   });
+
+  it('finds a tune by how it is tuned, and forgives a slip of the finger', () => {
+    const jam = [
+      mk({
+        id: 'cab',
+        title: 'Boil Them Cabbage Down',
+        tuning: 'GDAE (standard)',
+      }),
+      mk({
+        id: 'hen',
+        title: 'Cluck Old Hen',
+        tuning: 'AEAE (cross A)',
+        key: 'A modal',
+      }),
+      ...tunes,
+    ];
+    const ids = (query: string) => searchTunes(jam, { query }).map((t) => t.id);
+    expect(ids('aeae')).toEqual(['hen']);
+    expect(ids('cabage')).toEqual(['cab']);
+    expect(ids('boil em cabbage')).toEqual(['cab']);
+    expect(ids('soldiers joy')).toEqual(['sj']);
+    expect(ids('angelina baker')).toEqual(['atb']);
+    expect(ids('the')).not.toHaveLength(0);
+    expect(ids('old joe clarke')).toEqual(['ojc']);
+    expect(ids('zzz')).toEqual([]);
+  });
 });

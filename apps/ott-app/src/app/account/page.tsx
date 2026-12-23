@@ -54,7 +54,7 @@ export default function AccountPage() {
     setError(null);
     try {
       await account.finish(address);
-      router.replace('/');
+      router.replace('/mine');
     } catch (e) {
       const err = e as { code?: string; message: string };
       setError(explain(err));
@@ -94,6 +94,7 @@ export default function AccountPage() {
         {account.sync?.error && (
           <p className={styles.quiet}>Reason: {account.sync.error}</p>
         )}
+        {account.editor && <Link href="/desk">Go to the editor’s desk</Link>}
         <p className={styles.quiet}>
           Your recordings are private unless you make them public. The person
           who runs this site could open private ones if something needs fixing.
@@ -138,8 +139,8 @@ export default function AccountPage() {
           this browser.
         </p>
         <p className={styles.quiet}>
-          Nothing after a few minutes? Look in spam for a message from
-          old-time-tunes.
+          Nothing after a few minutes? Look in spam for a message from Old Time
+          Tunes.
         </p>
         <button className={styles.secondary} onClick={() => setStep('ask')}>
           Use a different email
@@ -161,7 +162,7 @@ export default function AccountPage() {
               setError(null);
               try {
                 await account.withGoogle();
-                router.replace('/');
+                router.replace('/mine');
               } catch (e) {
                 const err = e as { code?: string; message: string };
                 const closed =
@@ -229,7 +230,7 @@ export default function AccountPage() {
           will be saved to your account, private to you.
         </p>
       )}
-      <Link href="/">Not now</Link>
+      <Link href="/mine">Not now</Link>
     </main>
   );
 }

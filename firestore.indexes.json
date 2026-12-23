@@ -3,6 +3,8 @@
     { "collectionGroup": "recordings", "queryScope": "COLLECTION", "fields": [ { "fieldPath": "visibility", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" } ] }
   ],
   "fieldOverrides": [
-    { "collectionGroup": "body", "fieldPath": "json", "indexes": [] }
+    { "collectionGroup": "body", "fieldPath": "json", "indexes": [] },
+    { "collectionGroup": "directory", "fieldPath": "json", "indexes": [] },
+    { "collectionGroup": "published", "fieldPath": "json", "indexes": [] }
   ]
 }

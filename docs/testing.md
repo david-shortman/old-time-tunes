@@ -52,6 +52,22 @@ scored, because the learner sets the pace.
 
 The gap to fill: real fiddle takes with notes checked by a player. Three from Katie would be worth more than all 66 of these.
 
+### The rehearsal
+
+Ear tests say nothing about people working together. `tools/explore/rehearse.mjs` plays an editor, a player and a stranger
+through the whole story against local copies of the servers: write up, publish, offer, ask, answer, accept, listen, take down.
+Run it when anything about the desk, offers, accounts or public pages changes.
+
+```bash
+npx firebase emulators:start --project demo-ott --only auth,firestore,storage,hosting
+```
+
+```bash
+NEXT_PUBLIC_GOOGLE_SIGN_IN=1 NEXT_PUBLIC_FIREBASE_USE_EMULATORS=1 NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-ott NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-ott.appspot.com npx nx run ott-app:export --skip-nx-cache && node tools/explore/rehearse.mjs
+```
+
+Build again without those settings before deploying.
+
 ## 2. Sessions
 
 Adapted from session-based test management [5]. One session is one charter:
