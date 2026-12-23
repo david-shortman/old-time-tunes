@@ -20,9 +20,10 @@ a server to run.
 - **Rules are tested** against the real rules engine: `npm run test:rules`, also in CI.
 - **Try it locally:** `npx firebase emulators:start --project demo-ott --only auth,firestore,storage`, then the
   `ott-app-emulated` server. Sign-in links are at `127.0.0.1:9399/emulator/v1/projects/demo-ott/oobCodes`.
-- **Google sign-in** is written but off. To turn it on: enable Google under Authentication (it asks for a support
-  email that people will see), then build with `NEXT_PUBLIC_GOOGLE_SIGN_IN=1`. `/account` is served with looser
-  cross-origin headers so Google's window can talk back; links to it are full page loads for that reason.
+- **Google sign-in** is on. Builds need `NEXT_PUBLIC_GOOGLE_SIGN_IN=1` in `.env.local` to show the button. `/account`
+  is served with looser cross-origin headers so Google's window can talk back, and loads Google's scripts before
+  the tap, because Safari blocks a window that opens late. Links to `/account` are full page loads for that reason.
+- **Live** at old-time-tunes.web.app since 2026-12-23. Deploy with `firebase deploy --only hosting`.
 - **Emailed links** from `firebaseapp.com` did not arrive in the first real test. Plan: send from oldtimetunes.com.
 - **Not done:** the public switch, limits on how much one account can store, App Check, a budget alert, a
   proper sender address for the emails, turning off App Hosting.

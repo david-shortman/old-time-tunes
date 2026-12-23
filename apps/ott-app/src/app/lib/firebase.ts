@@ -2,6 +2,7 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   connectAuthEmulator,
   indexedDBLocalPersistence,
   initializeAuth,
@@ -47,9 +48,14 @@ export function getFirebase() {
   if (!firebaseConfigured || typeof window === 'undefined') return null;
   if (services) return services;
   const app = getApps()[0] ?? initializeApp(firebaseConfig);
-  // getAuth would fetch Google's popup scripts on every page, on every phone. Only /account needs them.
+  // getAuth would fetch Google's popup scripts on every page, on every phone. Only /account needs them,
+  // and there they must load before the tap: Safari blocks a window that opens late.
+  const popups =
+    process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === '1' &&
+    window.location.pathname.startsWith('/account');
   const auth = initializeAuth(app, {
     persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+    ...(popups ? { popupRedirectResolver: browserPopupRedirectResolver } : {}),
   });
   // no Firestore cache: this device's library is the copy that works offline (see libs/ts/library sync.ts)
   const db = initializeFirestore(app, { ignoreUndefinedProperties: true });

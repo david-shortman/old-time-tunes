@@ -37,6 +37,7 @@ export default function AccountPage() {
   const [step, setStep] = useState<Step>('ask');
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [withGoogle, setWithGoogle] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [here, setHere] = useState(0);
   const checked = useRef(false); // a link works once, so only try it once
@@ -151,9 +152,9 @@ export default function AccountPage() {
         <>
           <button
             className={styles.google}
-            disabled={busy}
+            disabled={busy || withGoogle}
             onClick={async () => {
-              setBusy(true);
+              setWithGoogle(true);
               setError(null);
               try {
                 await account.withGoogle();
@@ -165,7 +166,7 @@ export default function AccountPage() {
                   err.code === 'auth/cancelled-popup-request';
                 if (!closed) setError(explain(err));
               } finally {
-                setBusy(false);
+                setWithGoogle(false);
               }
             }}
           >
@@ -213,7 +214,7 @@ export default function AccountPage() {
             {error}
           </p>
         )}
-        <button className={styles.primary} disabled={busy}>
+        <button className={styles.primary} disabled={busy || withGoogle}>
           {confirming ? 'Sign in' : busy ? 'Sending' : 'Email me a link'}
         </button>
       </form>
