@@ -88,7 +88,9 @@ function Pile() {
             setCurrent(null);
             // came from a take just recorded: back to recording
             if (asked === take.id)
-              router.replace(`/record?named=${encodeURIComponent(d.title)}`);
+              router.replace(
+                `/record?named=${encodeURIComponent(d.title)}&id=${d.id}`
+              );
           }}
         />
       ) : (

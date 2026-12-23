@@ -33,7 +33,9 @@ function Recorder() {
   const repo = getRepository();
   const drafts = getDrafts();
   const router = useRouter();
-  const named = useSearchParams().get('named');
+  const params = useSearchParams();
+  const named = params.get('named');
+  const namedId = params.get('id');
   const [tuning, setTuning] = useState<string>(FIDDLE_TUNINGS[0]);
   const [tunes, setTunes] = useState<TuneSummary[]>([]);
   const [kept, setKept] = useState<TuneSummary | null>(null);
@@ -223,7 +225,17 @@ function Recorder() {
       <div role="status" className={styles.messages}>
         {rec.error && <p className={styles.problem}>{rec.error}</p>}
         {!rec.error && (message || named) && (
-          <p>{message ?? `${named} is in your tunes.`}</p>
+          <p>
+            {message ??
+              (namedId ? (
+                <>
+                  <Link href={`/tune?id=${namedId}`}>{named}</Link> is in your
+                  tunes.
+                </>
+              ) : (
+                `${named} is in your tunes.`
+              ))}
+          </p>
         )}
       </div>
       <div className={styles.center}>

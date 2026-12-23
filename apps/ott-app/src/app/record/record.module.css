@@ -61,6 +61,10 @@ body:has(.screen) { background: var(--ground); } /* Safari paints this behind it
 @media (max-width: 40rem) {
   .ready { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
 }
+/* wider screens have their menu along the top: sit under it, not over it */
+@media (min-width: 40.01rem) {
+  .ready { position: static; min-height: calc(100dvh - 60px); }
+}
 /* short screens, which is what a zoomed-in phone is */
 @media (max-height: 40rem) {
   .screen { gap: 10px; }
