@@ -1,12 +1,15 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each person has 10 numbered places, 0 to 9. A recording has to hold one, and its audio file is named
+    // Each person has 10 numbered places, 0 to 9, unless we gave their account more (the `places` claim, set with
+    // `npm run allow`). A recording has to hold one, and its audio file is named
     // after it, so nobody can store more than 10 recordings of 25 MB whatever their app does.
-    // Keep 10 in step with storage.rules and MAX_RECORDINGS in libs/ts/library.
+    // Keep the 10 in step with storage.rules and MAX_RECORDINGS in libs/ts/library.
     match /users/{owner}/places/{n} {
       function mine() { return request.auth != null && request.auth.uid == owner; }
-      function real() { return n.matches('^[0-9]$'); }
+      function real() {
+        return n.matches('^(0|[1-9][0-9]{0,2})$') && int(n) < request.auth.token.get('places', 10);
+      }
       function at(id) { return /databases/$(database)/documents/recordings/$(id); }
       function taking() {
         return request.resource.data.keys().hasOnly(['recording'])
@@ -68,7 +71,7 @@ service cloud.firestore {
       }
 
       function holdsPlace(d) {
-        return d.place is int && d.place >= 0 && d.place < 10
+        return d.place is int && d.place >= 0 && d.place < request.auth.token.get('places', 10)
           && getAfter(/databases/$(database)/documents/users/$(uid())/places/$(string(d.place))).data.recording == id;
       }
 

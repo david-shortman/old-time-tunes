@@ -23,6 +23,8 @@ type Account = {
   /** undefined while we find out */
   user: User | null | undefined;
   sync: SyncStatus | null;
+  /** how many recordings this account may keep */
+  room: number;
   sendLink: (email: string) => Promise<void>;
   /** the email the last link went to, if it was asked for in this browser */
   sentTo: () => string | null;
@@ -57,6 +59,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     accountsOn ? undefined : null
   );
   const [sync, setSync] = useState<SyncStatus | null>(null);
+  const [room, setRoom] = useState(MAX_RECORDINGS);
   const engine = useRef<SyncEngine | null>(null);
 
   useEffect(() => {
@@ -80,13 +83,15 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
 
   const uid = user?.uid;
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !user) return;
     let gone = false;
     const store = getStore();
     const start = async () => {
       setOwner(uid);
       await store.adopt(uid);
-      const remote = await openLibrary();
+      const places = await roomFor(user);
+      setRoom(places);
+      const remote = await openLibrary(places);
       if (gone || !remote) return;
       store.fetchAudio = (r) => remote.downloadAudio(r);
       engine.current = new SyncEngine(store, remote, uid, setSync);
@@ -105,6 +110,8 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       store.fetchAudio = null;
       setSync(null);
     };
+    // the account, not the object Firebase hands us each time
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
 
   const sendLink = useCallback(async (email: string) => {
@@ -156,6 +163,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     () => ({
       user,
       sync,
+      room,
       sendLink,
       finish,
       isLink,
@@ -163,7 +171,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       signOut,
       sentTo: () => window.localStorage.getItem(EMAIL_KEY),
     }),
-    [user, sync, sendLink, finish, isLink, withGoogle, signOut]
+    [user, sync, room, sendLink, finish, isLink, withGoogle, signOut]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -182,12 +190,12 @@ export function AccountLink() {
 
 /** One plain sentence about where the recordings are right now. */
 export function WhereItLives({ className }: { className?: string }) {
-  const { user, sync } = useAccount();
+  const { user, sync, room } = useAccount();
   if (user === undefined) return null;
   return (
     <p className={className} role="status">
       {user ? (
-        describe(sync)
+        describe(sync, room)
       ) : accountsOn ? (
         <>
           These are only on this device.{' '}
@@ -201,12 +209,24 @@ export function WhereItLives({ className }: { className?: string }) {
   );
 }
 
-export function describe(sync: SyncStatus | null): string {
+/** Most people get the usual number. Ask Google for a fresh answer, so a raise shows up on the next visit. */
+async function roomFor(user: User): Promise<number> {
+  const token = await user
+    .getIdTokenResult(true)
+    .catch(() => user.getIdTokenResult());
+  const places = Number(token.claims['places']);
+  return places > 0 ? places : MAX_RECORDINGS;
+}
+
+export function describe(
+  sync: SyncStatus | null,
+  room = MAX_RECORDINGS
+): string {
   if (!sync) return 'Checking your account…';
   const n = sync.pending === 1 ? '1 recording' : `${sync.pending} recordings`;
   if (sync.state === 'working') return `Saving ${n} to your account…`;
   if (sync.limit === 'full')
-    return `Your account is full at ${MAX_RECORDINGS} recordings. ${n} ${
+    return `Your account is full at ${room} recordings. ${n} ${
       sync.pending === 1 ? 'is' : 'are'
     } only on this device.`;
   if (sync.limit === 'too-big')
@@ -219,11 +239,11 @@ export function describe(sync: SyncStatus | null): string {
 }
 
 /** The Firebase side for pages that show other people's public recordings. Needs no account. */
-export async function openLibrary() {
+export async function openLibrary(room?: number) {
   const [{ FirebaseLibrary }, { getFirebase }] = await Promise.all([
     import('./firebase-remote'),
     import('./firebase'),
   ]);
   const services = getFirebase();
-  return services && new FirebaseLibrary(services.db, services.storage);
+  return services && new FirebaseLibrary(services.db, services.storage, room);
 }

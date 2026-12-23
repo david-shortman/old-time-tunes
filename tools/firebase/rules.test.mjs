@@ -62,19 +62,19 @@ const rec = (ownerUid, over = {}) => ({
   hasAudio: false,
   ...over,
 });
-const db = (uid) =>
+const db = (uid, claims) =>
   (uid
-    ? env.authenticatedContext(uid)
+    ? env.authenticatedContext(uid, claims)
     : env.unauthenticatedContext()
   ).firestore();
-const files = (uid) =>
+const files = (uid, claims) =>
   (uid
-    ? env.authenticatedContext(uid)
+    ? env.authenticatedContext(uid, claims)
     : env.unauthenticatedContext()
   ).storage();
 /** The way the app saves: the recording, its notes and its place, all or nothing. */
-const save = (uid, data = rec(uid), { claim = true } = {}) => {
-  const d = db(uid);
+const save = (uid, data = rec(uid), { claim = true, claims } = {}) => {
+  const d = db(uid, claims);
   const b = writeBatch(d);
   b.set(doc(d, `recordings/${data.id}`), data);
   b.set(doc(d, `recordings/${data.id}/body/current`), { json: '[]' });
@@ -294,4 +294,24 @@ test('reports: signed in, about something public, once each, and unreadable', as
   await assertSucceeds(report('mallory'));
   await assertFails(report('mallory'));
   await assertFails(getDoc(doc(db('katie'), 'reports/r1_mallory')));
+});
+
+test('limits: an account we gave more room gets exactly that much', async () => {
+  const claims = { places: 500 };
+  const upload = (n) =>
+    uploadBytes(
+      ref(files('katie', claims), `recordings/katie/${n}`),
+      new Uint8Array(3),
+      {
+        contentType: 'audio/mp4',
+      }
+    );
+  await assertSucceeds(save('katie', rec('katie', { place: 499 }), { claims }));
+  await assertFails(
+    save('katie', rec('katie', { id: 'r2', place: 500 }), { claims })
+  );
+  await assertSucceeds(upload(499));
+  await assertFails(upload(500));
+  // and nobody else does
+  await assertFails(save('mallory', rec('mallory', { id: 'r3', place: 10 })));
 });

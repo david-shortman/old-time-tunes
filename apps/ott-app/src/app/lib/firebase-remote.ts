@@ -43,7 +43,12 @@ export class FirebaseLibrary implements RemoteLibrary {
   /** which places the account's recordings hold, as last heard */
   private places = new Map<number, string>();
 
-  constructor(private db: Firestore, private files: FirebaseStorage) {}
+  /** `room` is how many recordings this account may keep; the rules have the last word */
+  constructor(
+    private db: Firestore,
+    private files: FirebaseStorage,
+    private room = MAX_RECORDINGS
+  ) {}
 
   private record(id: string) {
     return doc(this.db, 'recordings', id);
@@ -122,7 +127,7 @@ export class FirebaseLibrary implements RemoteLibrary {
 
   /** The lowest place nothing holds. The list says where to look first; the server has the last word. */
   private async freePlace(tx: Transaction, uid: string): Promise<number> {
-    const all = [...Array(MAX_RECORDINGS).keys()];
+    const all = [...Array(this.room).keys()];
     const likely = all.filter((n) => !this.places.has(n));
     for (const n of [...likely, ...all.filter((n) => this.places.has(n))]) {
       const held = await tx.get(this.place(uid, n));

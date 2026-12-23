@@ -18,7 +18,8 @@ a server to run.
   any signed-in person rename any tune, and overwrite any audio file.
 - **Limits:** 10 recordings per person, 25 MB each. Each person has 10 numbered places in `users/{uid}/places`. A
   recording must hold one, and its audio file is named after it, so the rules alone cap what anyone can store:
-  no server code, and a modified app can't get past it. To change it, edit the place checks in `firestore.rules`
+  no server code, and a modified app can't get past it. To give one person more:
+  `npm run allow -- <their email> 500 --account <CLI login>`, once they've signed in. To change it for everyone, edit the place checks in `firestore.rules`
   and `storage.rules`, and `MAX_RECORDINGS`. It does not cap how many accounts someone makes.
 - **Public:** the owner sets `visibility`. Going public opens the audio file too, and going private closes it first.
   Needs a name. Public recordings are listed under "Everyone's" and have a link that works signed out.

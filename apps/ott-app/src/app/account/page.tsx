@@ -90,7 +90,7 @@ export default function AccountPage() {
       <main className={styles.page}>
         <h1>Your account</h1>
         <p className={styles.email}>{account.user.email}</p>
-        <p role="status">{describe(account.sync)}</p>
+        <p role="status">{describe(account.sync, account.room)}</p>
         {account.sync?.error && (
           <p className={styles.quiet}>Reason: {account.sync.error}</p>
         )}

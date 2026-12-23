@@ -2,14 +2,14 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // The owner is part of the path, so nobody can write over somebody else's file. The name is one of that
-    // person's 10 numbered places (see firestore.rules), which is what caps how much they can store.
+    // person's numbered places (see firestore.rules), which is what caps how much they can store.
     // `visibility` is copied from the recording when its owner makes it public.
     match /recordings/{ownerUid}/{place} {
       function mine() { return request.auth != null && request.auth.uid == ownerUid; }
       allow get: if mine() || resource.metadata.visibility == 'public';
       allow list: if mine();
       allow create, update: if mine()
-        && place.matches('^[0-9]$')
+        && place.matches('^(0|[1-9][0-9]{0,2})$') && int(place) < request.auth.token.get('places', 10)
         && request.resource.contentType.matches('audio/.*')
         && request.resource.size <= 25 * 1024 * 1024;
       allow delete: if mine();
