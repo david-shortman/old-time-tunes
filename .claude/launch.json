@@ -1,0 +1,34 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ott-app",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "nx",
+        "serve",
+        "ott-app",
+        "--port",
+        "4200"
+      ],
+      "port": 4200
+    },
+    {
+      "name": "ott-app-emulated",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "NEXT_PUBLIC_GOOGLE_SIGN_IN=1",
+        "NEXT_PUBLIC_FIREBASE_USE_EMULATORS=1",
+        "NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-ott",
+        "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=demo-ott.appspot.com",
+        "npx",
+        "nx",
+        "serve",
+        "ott-app",
+        "--port",
+        "4210"
+      ],
+      "port": 4210
+    }
+  ]
+}

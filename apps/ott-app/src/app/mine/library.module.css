@@ -1,0 +1,26 @@
+body:has(.page) { background: var(--listen); }
+.page { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 14px; }
+.page p { margin: 0; }
+.heading { margin: 0; font-size: clamp(1.6rem, 7.6vw, 2.2rem); line-height: 1.1; }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 8px; }
+.keys button { min-height: 56px; padding: 0; border: 2px solid var(--line); border-radius: 13px; background: var(--card); color: var(--ink); font-family: var(--head); font-weight: 800; font-size: 1.35rem; cursor: pointer; touch-action: manipulation; }
+.keys button[aria-pressed='true'] { background: var(--play); border-color: var(--play); color: var(--on-dark); }
+.search { width: 100%; min-width: 0; height: 50px; font: inherit; font-size: 1.0625rem; padding: 0 14px; border: 1px solid var(--mute); border-radius: 11px; background: var(--card); color: var(--ink); }
+.toName { min-height: 52px; display: flex; align-items: center; padding: 8px 14px; border: 2px solid var(--ink); border-radius: 12px; background: var(--guess); color: var(--ink); font-weight: 700; }
+.group { display: grid; gap: 6px; }
+.group h2 { margin: 0; font-family: var(--font-text), sans-serif; font-weight: 600; font-size: 1rem; color: var(--ink-soft); }
+.group ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 14px; overflow: hidden; }
+.group a { min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--hair); color: var(--ink); text-decoration: none; }
+.group a:hover .title { text-decoration: underline; }
+.title { font-family: var(--head); font-weight: 800; font-size: 1.2rem; line-height: 1.15; overflow-wrap: anywhere; }
+.count { flex: none; color: var(--mute); font-size: 0.9rem; }
+.error { color: var(--rec-text); font-weight: 600; }
+.empty { background: var(--card); border-radius: 14px; padding: 24px 20px; display: grid; gap: 12px; }
+.empty h2 { margin: 0; font-size: 1.3rem; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.primary, .secondary { font: inherit; font-weight: 700; min-height: 48px; display: inline-flex; align-items: center; border-radius: 12px; padding: 8px 18px; cursor: pointer; text-decoration: none; }
+.primary { border: 0; background: var(--rec); color: var(--on-dark); }
+.secondary { border: 2px solid var(--line); background: var(--card); color: var(--ink); }
+.secondary:disabled { opacity: 0.5; }
+.footnote { color: var(--ink-soft); font-size: 0.9rem; text-align: center; }
+.footnote a { color: var(--ink); font-weight: 600; }

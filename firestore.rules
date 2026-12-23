@@ -1,0 +1,167 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // An editor is someone we've said is one: the `editor` claim, set with `npm run editor`.
+    function isEditor() { return request.auth != null && request.auth.token.get('editor', false) == true; }
+
+    // The directory. Working copies are for editors only; Publish writes the public one. See directory.ts.
+    match /directory/{entry} {
+      allow read, delete: if isEditor();
+      allow create, update: if isEditor() && isEntry(request.resource.data, entry);
+    }
+    match /published/{entry} {
+      allow read: if true;
+      allow create, update: if isEditor()
+        && (entry == '_index' ? hasJson(request.resource.data) : isEntry(request.resource.data, entry));
+      allow delete: if isEditor();
+    }
+    function hasJson(d) {
+      return d.json is string && d.json.size() <= 900000 && d.at is string && d.at.size() <= 40;
+    }
+    function isEntry(d, entry) {
+      return d.keys().hasOnly(['kind', 'slug', 'json', 'at']) && hasJson(d)
+        && d.kind in ['tune', 'person', 'place', 'source']
+        && d.slug is string && d.slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && entry == d.kind + '-' + d.slug;
+    }
+
+    // Switches an editor can flip. Anyone can see them.
+    match /settings/site {
+      allow read: if true;
+      allow write: if isEditor()
+        && request.resource.data.keys().hasOnly(['offersOpen'])
+        && request.resource.data.offersOpen is bool;
+    }
+
+    // "Could my recording go on a tune's page?" One for each recording, asked by its owner, answered by an editor.
+    match /offers/{recording} {
+      function theirs() { return request.auth != null && resource.data.by == request.auth.uid; }
+      function open() {
+        return isEditor() || get(/databases/$(database)/documents/settings/site).data.offersOpen == true;
+      }
+      function asks(d) {
+        return request.auth != null && d.by == request.auth.uid
+          && d.keys().hasOnly(['recording', 'by', 'title', 'key', 'tuning', 'rights', 'rightsNote', 'credit', 'state', 'reply', 'at'])
+          && d.recording == recording
+          && d.state == 'waiting'
+          && d.rights in ['mine', 'permission', 'publicDomain']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+          && d.key is string && d.key.size() <= 40
+          && d.tuning is string && d.tuning.size() <= 60
+          && d.credit is string && d.credit.size() <= 120
+          && d.rightsNote is string && d.rightsNote.size() <= 1000
+          && (d.rights == 'mine' || d.rightsNote.size() > 0)
+          && d.reply is string && d.reply.size() <= 1000
+          && d.at is string && d.at.size() <= 40
+          && get(/databases/$(database)/documents/recordings/$(recording)).data.ownerUid == request.auth.uid
+          && get(/databases/$(database)/documents/recordings/$(recording)).data.visibility == 'public';
+      }
+      allow get: if isEditor() || theirs() || (resource == null && request.auth != null);
+      allow list: if isEditor() || theirs();
+      allow create: if open() && asks(request.resource.data) && request.resource.data.reply == '';
+      // its owner can answer a question; an editor can only decide and reply
+      allow update: if (theirs() && resource.data.state in ['question', 'waiting'] && asks(request.resource.data)
+            && request.resource.data.reply == resource.data.reply)
+        || (isEditor() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'reply'])
+            && request.resource.data.state in ['waiting', 'question', 'yes', 'no']
+            && request.resource.data.reply is string && request.resource.data.reply.size() <= 1000);
+      allow delete: if isEditor() || theirs();
+    }
+
+    // Each person has 10 numbered places, 0 to 9, unless we gave their account more (the `places` claim, set with
+    // `npm run allow`). A recording has to hold one, and its audio file is named
+    // after it, so nobody can store more than 10 recordings of 25 MB whatever their app does.
+    // Keep the 10 in step with storage.rules and MAX_RECORDINGS in libs/ts/library.
+    match /users/{owner}/places/{n} {
+      function mine() { return request.auth != null && request.auth.uid == owner; }
+      function real() {
+        return n.matches('^(0|[1-9][0-9]{0,2})$') && int(n) < request.auth.token.get('places', 10);
+      }
+      function at(id) { return /databases/$(database)/documents/recordings/$(id); }
+      function taking() {
+        return request.resource.data.keys().hasOnly(['recording'])
+          && request.resource.data.recording is string
+          && getAfter(at(request.resource.data.recording)).data.ownerUid == owner
+          && getAfter(at(request.resource.data.recording)).data.place == int(n);
+      }
+      allow read: if mine();
+      allow create: if mine() && real() && taking();
+      // free again once the recording that held it is gone
+      allow update: if mine() && real() && taking() && !exists(at(resource.data.recording));
+      allow delete: if mine() && !existsAfter(at(resource.data.recording));
+    }
+
+    // Something wrong with a public recording. Only editors see these.
+    match /reports/{report} {
+      allow read, delete: if isEditor();
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['recording', 'by', 'reason', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && report == request.resource.data.recording + '_' + request.auth.uid
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && request.resource.data.at == request.time
+        && get(/databases/$(database)/documents/recordings/$(request.resource.data.recording)).data.visibility == 'public';
+    }
+
+    // A recording belongs to whoever made it. Private until they make it public. No sharing in between.
+    match /recordings/{id} {
+      function uid() { return request.auth.uid; }
+      function signedIn() { return request.auth != null; }
+      function owns(data) { return signedIn() && data.ownerUid == uid(); }
+      function text(v, max) { return v is string && v.size() <= max; }
+      function optText(d, k, max) { return !(k in d) || text(d[k], max); }
+      function texts(v, max) { return v is list && v.size() <= max; }
+
+      function valid(d) {
+        return d.keys().hasOnly(['id', 'ownerUid', 'visibility', 'title', 'status', 'recordedAt', 'aka',
+              'instrument', 'key', 'tuning', 'performer', 'source', 'tags', 'notes', 'durationSeconds',
+              'noteCount', 'audio', 'grid', 'createdAt', 'updatedAt', 'place', 'hasAudio'])
+          && d.id == id
+          && d.visibility in ['private', 'public']
+          && (d.visibility == 'private' || d.title.size() > 0)
+          && d.hasAudio is bool
+          && text(d.title, 200)
+          && optText(d, 'status', 10)
+          && optText(d, 'recordedAt', 40)
+          && texts(d.aka, 20)
+          && d.instrument in ['fiddle', 'banjo', 'mandolin', 'guitar', 'voice', 'other']
+          && text(d.key, 40)
+          && optText(d, 'tuning', 60)
+          && optText(d, 'performer', 120)
+          && optText(d, 'source', 300)
+          && texts(d.tags, 20)
+          && optText(d, 'notes', 5000)
+          && d.durationSeconds is number && d.durationSeconds >= 0 && d.durationSeconds <= 7200
+          && d.noteCount is int && d.noteCount >= 0
+          && d.audio is map && d.audio.keys().hasOnly(['fileName', 'mimeType', 'bytes'])
+          && text(d.audio.fileName, 300) && text(d.audio.mimeType, 100)
+          && text(d.createdAt, 40) && text(d.updatedAt, 40);
+      }
+
+      function holdsPlace(d) {
+        return d.place is int && d.place >= 0 && d.place < request.auth.token.get('places', 10)
+          && getAfter(/databases/$(database)/documents/users/$(uid())/places/$(string(d.place))).data.recording == id;
+      }
+
+      // syncing has to be able to ask "is this one there?" and hear no
+      allow get: if (resource == null && signedIn()) || resource.data.visibility == 'public' || owns(resource.data);
+      // anyone with its link can hear a public recording; a list of all of them is for editors, because nobody
+      // has listened to them yet
+      allow list: if owns(resource.data) || (resource.data.visibility == 'public' && isEditor());
+      allow create: if owns(request.resource.data) && valid(request.resource.data) && holdsPlace(request.resource.data);
+      allow update: if owns(resource.data) && owns(request.resource.data) && valid(request.resource.data)
+        && request.resource.data.place == resource.data.place;
+      allow delete: if owns(resource.data);
+
+      // The notes, kept apart so lists stay small. Written in the same batch as the recording itself.
+      match /body/current {
+        function parent() { return /databases/$(database)/documents/recordings/$(id); }
+        allow read: if get(parent()).data.visibility == 'public' || owns(get(parent()).data);
+        allow create, update: if owns(getAfter(parent()).data)
+          && request.resource.data.keys().hasOnly(['json'])
+          && text(request.resource.data.json, 1000000);
+        allow delete: if owns(get(parent()).data);
+      }
+    }
+  }
+}

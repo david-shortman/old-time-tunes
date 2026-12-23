@@ -1,0 +1,11 @@
+.page { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 18px; font-size: 1.0625rem; }
+.page h1 { margin: 0; font-size: clamp(1.6rem, 7.6vw, 2.1rem); line-height: 1.1; }
+.page h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.page p { margin: 0; }
+.page ol { margin: 0; padding-left: 1.3em; display: grid; gap: 6px; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pick span { min-height: 64px; display: grid; place-items: center; border-radius: 14px; background: var(--ink); color: var(--on-dark); font-weight: 700; font-size: 1.15rem; cursor: pointer; }
+.pick input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 3px; }
+.pick input:disabled + span { opacity: 0.6; }
+.problems { margin: 0; padding-left: 1.2em; color: var(--rec-text); font-weight: 600; }
+.quiet { color: var(--mute); }

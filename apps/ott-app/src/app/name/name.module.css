@@ -1,0 +1,32 @@
+.page { max-width: 480px; margin: 0 auto; padding: 20px 16px 40px; display: grid; gap: 14px; font-size: 1.0625rem; }
+.page p { margin: 0; }
+.page h1 { margin: 0; font-size: clamp(1.5rem, 7.4vw, 2rem); line-height: 1.12; outline: none; }
+.page button, .page select { cursor: pointer; touch-action: manipulation; font: inherit; }
+.about { display: flex; justify-content: space-between; gap: 12px; color: var(--mute); }
+.player { width: 100%; }
+.named { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.named strong { font-family: var(--head); font-weight: 800; font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
+.named button, .skip { min-height: 48px; border: 0; background: none; padding: 0; color: var(--ink); font-weight: 600 !important; text-decoration: underline; text-underline-offset: 4px; }
+.skip { justify-self: center; margin-top: 8px; }
+.skip:empty { display: none; }
+.page form { display: grid; gap: 10px; }
+.page input { width: 100%; min-width: 0; height: 52px; border: 2px solid var(--ink); border-radius: 10px; background: var(--card); color: var(--ink); padding: 0 14px; font: inherit; }
+.page ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
+.page li button { width: 100%; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 14px; border: 0; border-bottom: 1px solid var(--hair); background: transparent; color: var(--ink); text-align: left; }
+.page li span { font-family: var(--head); font-weight: 800; font-size: 1.15rem; overflow-wrap: anywhere; }
+.page small { font-size: 0.85rem; font-weight: 400; color: var(--mute); }
+.page li small { white-space: nowrap; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.choices button, .other { min-height: 68px; border: 2px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); padding: 6px 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; text-align: center; font-family: var(--head) !important; font-weight: 800 !important; font-size: 1.3rem !important; overflow-wrap: anywhere; }
+.choices small { font-family: var(--font-text), sans-serif; }
+.choices .guess { background: var(--guess); border-color: var(--ink); }
+.choices .guess small { color: var(--ink); }
+.other { font-family: var(--font-text), sans-serif !important; font-weight: 600 !important; font-size: 1rem !important; gap: 4px; }
+.other select { max-width: 100%; min-height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.inline { grid-template-columns: 1fr auto; }
+.inline button { min-width: 80px; border: 0; border-radius: 10px; background: var(--ink); color: var(--on-dark); font-weight: 700; }
+.main { justify-self: start; min-height: 56px; display: inline-flex; align-items: center; padding: 0 24px; border-radius: 14px; background: var(--ink); color: var(--on-dark); font-weight: 700; text-decoration: none; }
+.problem { color: var(--rec-text); font-weight: 600; }
+.toast { position: sticky; bottom: calc(100px + env(safe-area-inset-bottom)); display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--ink); color: var(--on-dark); }
+.toast button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #4a3a34; color: var(--on-dark); font-weight: 700; }
+@media (min-width: 40.01rem) { .toast { bottom: 20px; } }
