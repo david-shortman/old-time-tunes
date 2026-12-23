@@ -11,7 +11,13 @@ import {
   startAt,
 } from './lesson';
 import type { Tempo } from './music';
-import { hush, renderNotes, soundNote, soundWithSilentSwitchOn } from './synth';
+import {
+  hush,
+  renderNotes,
+  soundNote,
+  soundWithSilentSwitchOn,
+  putSpeakerAway,
+} from './synth';
 import styles from './step-player.module.css';
 
 export type StepPlayerProps = {
@@ -85,7 +91,7 @@ export function StepPlayer({
     return () => {
       document.removeEventListener('play', other, true);
       stopRef.current();
-      hush();
+      putSpeakerAway();
       release();
     };
   }, []);

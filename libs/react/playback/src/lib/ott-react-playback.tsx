@@ -18,7 +18,7 @@ import {
 import { Midi } from '@tonejs/midi';
 import type { OTTNote } from '@ot-tunes/notes';
 import { STANDARD, violinFingering, type OpenString } from './fingering';
-import { decodeAudioUrl, notesEnd, renderNotes } from './synth';
+import { Speaker, decodeAudioUrl, notesEnd, renderNotes } from './synth';
 import { NoteEditor, type Lane } from './note-editor';
 import { canMerge, mergeNotes } from './edits';
 import { Fingerboard } from './fingerboard';
@@ -242,17 +242,28 @@ export function OttReactPlayback({
   }, [notes, duration, rate]);
 
   // ---- synth graph
+  const speakerRef = useRef<Speaker | null>(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const ensureCtx = useCallback(() => {
-    if (!ctxRef.current) {
-      const ctx = new AudioContext();
+    const ctx = (speakerRef.current ??= new Speaker()).get();
+    if (ctxRef.current !== ctx) {
       const gain = ctx.createGain();
+      gain.gain.value = modeRef.current === 'original' ? 0 : 1;
       gain.connect(ctx.destination);
       ctxRef.current = ctx;
       synthGainRef.current = gain;
     }
-    if (ctxRef.current.state === 'suspended') void ctxRef.current.resume();
-    return ctxRef.current;
+    return ctx;
   }, []);
+  useEffect(
+    () => () => {
+      speakerRef.current?.close();
+      speakerRef.current = null;
+      ctxRef.current = null;
+    },
+    []
+  );
 
   const stopSynth = useCallback(() => {
     try {
@@ -282,7 +293,8 @@ export function OttReactPlayback({
   useEffect(() => {
     if (synthGainRef.current)
       synthGainRef.current.gain.value = mode === 'original' ? 0 : 1;
-    if (audioRef.current) audioRef.current.volume = mode === 'synth' ? 0 : 1;
+    // muted, not volume 0: iPhones ignore volume
+    if (audioRef.current) audioRef.current.muted = mode === 'synth';
   }, [mode]);
 
   useEffect(() => {
@@ -344,8 +356,6 @@ export function OttReactPlayback({
   useEffect(
     () => () => {
       stopSynth();
-      if (ctxRef.current && ctxRef.current.state !== 'closed')
-        void ctxRef.current.close();
     },
     [stopSynth]
   );

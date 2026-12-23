@@ -98,15 +98,68 @@ export function waveformPeaks(
   return peaks;
 }
 
-let speaker: AudioContext | null = null;
-let ringing: GainNode | null = null;
+/**
+ * A way out to the speakers that is never trusted for long. A browser can leave an old one looking fine and
+ * playing to nowhere: when headphones connect, when the microphone has been on, or after a phone call.
+ */
+export class Speaker {
+  private ctx: AudioContext | null = null;
+  private stale = false;
+  /** the two clocks when it was last used: if only the wall's has moved, it's dead */
+  private seen = { wall: 0, own: 0 };
+  private changed = () => {
+    this.stale = true;
+  };
 
-/** Sound one note now, about as long as a slow bow. Call it from a tap: phones won't make sound otherwise. */
+  constructor() {
+    navigator.mediaDevices?.addEventListener?.('devicechange', this.changed);
+  }
+
+  /** One that works. Call it from a tap: phones and Safari won't make sound otherwise. */
+  get(): AudioContext {
+    const old = this.ctx;
+    if (old) {
+      const state = old.state as string; // Safari also has "interrupted"
+      const waited = (performance.now() - this.seen.wall) / 1000;
+      const frozen =
+        state === 'running' &&
+        waited > 0.5 &&
+        old.currentTime - this.seen.own < waited * 0.1;
+      if (
+        this.stale ||
+        frozen ||
+        state === 'closed' ||
+        state === 'interrupted'
+      ) {
+        void old.close().catch(() => undefined);
+        this.ctx = null;
+      }
+    }
+    const ctx = (this.ctx ??= new AudioContext());
+    this.stale = false;
+    if (ctx.state !== 'running')
+      ctx.resume().catch(() => {
+        this.stale = true; // try a new one next time
+      });
+    this.seen = { wall: performance.now(), own: ctx.currentTime };
+    return ctx;
+  }
+
+  close() {
+    navigator.mediaDevices?.removeEventListener?.('devicechange', this.changed);
+    void this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+  }
+}
+
+let speaker: Speaker | null = null;
+let ringing: { gain: AudioParam; ctx: AudioContext } | null = null;
+
+/** Sound one note now, about as long as a slow bow. Call it from a tap. */
 export function soundNote(pitchMidi: number, seconds = 0.9): void {
-  speaker ??= new AudioContext();
-  const ctx = speaker;
-  void ctx.resume().catch(() => undefined);
   hush();
+  speaker ??= new Speaker();
+  const ctx = speaker.get();
   const now = ctx.currentTime + 0.01;
   const osc = ctx.createOscillator();
   osc.type = 'sawtooth';
@@ -122,16 +175,23 @@ export function soundNote(pitchMidi: number, seconds = 0.9): void {
   osc.connect(soften).connect(bow).connect(ctx.destination);
   osc.start(now);
   osc.stop(now + seconds + 0.05);
-  ringing = bow;
+  ringing = { gain: bow.gain, ctx };
 }
 
 /** Stop the last sounded note, so quick taps don't pile up. */
 export function hush(): void {
-  if (!ringing || !speaker) return;
-  const t = speaker.currentTime;
-  ringing.gain.cancelScheduledValues(t);
-  ringing.gain.setTargetAtTime(0, t, 0.015);
+  if (!ringing) return;
+  const { gain, ctx } = ringing;
+  gain.cancelScheduledValues(ctx.currentTime);
+  gain.setTargetAtTime(0, ctx.currentTime, 0.015);
   ringing = null;
+}
+
+/** Done with single notes for now. The next one starts fresh. */
+export function putSpeakerAway(): void {
+  hush();
+  speaker?.close();
+  speaker = null;
 }
 
 /**
@@ -141,7 +201,8 @@ export function hush(): void {
 export function soundWithSilentSwitchOn(): () => void {
   const session = (navigator as { audioSession?: { type: string } })
     .audioSession;
-  if (!session) return () => undefined;
+  // only phones have the switch; on a Mac this just disturbs the sound
+  if (!session || !navigator.maxTouchPoints) return () => undefined;
   session.type = 'playback';
   return () => {
     session.type = 'auto';
