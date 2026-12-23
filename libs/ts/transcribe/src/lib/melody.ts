@@ -111,24 +111,105 @@ export function pickMelody(
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1] ?? 0;
 
+/** Pitch is followed at this rate: enough for a fiddle's top notes, and quick. */
+const RATE = 11025;
+
+/** The pitch every 10 ms, as a MIDI number, or null where there isn't a clear one. After YIN (de Cheveigné, 2002). */
+function followPitch(samples: Float32Array, sampleRate: number, from: number, to: number): (number | null)[] {
+  const every = Math.max(1, Math.round(sampleRate / RATE));
+  const rate = sampleRate / every;
+  const start = Math.max(0, Math.floor(from * sampleRate));
+  const n = Math.max(0, Math.floor((Math.min(samples.length, to * sampleRate) - start) / every));
+  const x = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < every; j++) x[i] += samples[start + i * every + j];
+    x[i] /= every;
+  }
+  const window = Math.round(rate * 0.04);
+  const longest = Math.round(rate / 75);
+  const shortest = Math.floor(rate / 1500);
+  const diff = new Float32Array(longest + 1);
+  const pitches: (number | null)[] = [];
+  for (let s = 0; s + window + longest < n; s += Math.round(rate / 100)) {
+    let energy = 0;
+    for (let i = 0; i < window; i++) energy += x[s + i] ** 2;
+    if (energy / window < 1e-6) {
+      pitches.push(null);
+      continue;
+    }
+    let sum = 0;
+    for (let lag = 1; lag <= longest; lag++) {
+      let d = 0;
+      for (let i = 0; i < window; i++) d += (x[s + i] - x[s + i + lag]) ** 2;
+      sum += d;
+      diff[lag] = (d * lag) / (sum || 1);
+    }
+    let lag = shortest;
+    while (lag < longest && !(diff[lag] < 0.2 && diff[lag] <= diff[lag + 1])) lag++;
+    if (lag >= longest) {
+      pitches.push(null);
+      continue;
+    }
+    const [a, b, c] = [diff[lag - 1], diff[lag], diff[lag + 1]];
+    const exact = lag + (a - c) / (2 * (a - 2 * b + c) || 1);
+    pitches.push(69 + 12 * Math.log2(rate / exact / 440));
+  }
+  return pitches;
+}
+
 /**
- * Leave out talking before the tune ("this one's called...") and after it. To the listening model, speech is
- * a run of short, faint notes with a pause between it and the playing.
+ * How much of a stretch is spent on a steady pitch, 0 to 1. Playing and singing hold their notes; speech slides.
+ * Measured 2026-12-23: fiddle 0.78 and up, a man singing 0.57 to 0.68, twelve spoken names 0 to 0.48.
  */
-export function trimTalking(notes: ReadonlyArray<OTTNote>): OTTNote[] {
+export function holdsPitch(samples: Float32Array, sampleRate: number, from: number, to: number): number {
+  const pitches = followPitch(samples, sampleRate, from, to);
+  const HELD = 12; // 120 ms
+  const WOBBLE = 0.6; // semitones, top to bottom
+  let voiced = 0;
+  let held = 0;
+  let counted = 0; // everything before this is counted already
+  pitches.forEach((p, i) => {
+    if (p === null) return;
+    voiced++;
+    let low = p;
+    let high = p;
+    let j = i;
+    for (let k = i + 1; k < pitches.length; k++) {
+      const q = pitches[k];
+      if (q === null) break;
+      low = Math.min(low, q);
+      high = Math.max(high, q);
+      if (high - low > WOBBLE) break;
+      j = k;
+    }
+    if (j - i + 1 < HELD) return;
+    held += j + 1 - Math.max(i, counted);
+    counted = Math.max(counted, j + 1);
+  });
+  return voiced ? held / voiced : 0;
+}
+
+/**
+ * Leave out talking before the tune ("this one's called...") and after it. To the listening model, speech is a run
+ * of short, faint notes with a pause between it and the playing. A sung or timid phrase can look the same, so a
+ * part only goes if its pitch slides too: a few stray notes are a nuisance, but losing real music is much worse.
+ */
+export function trimTalking(notes: ReadonlyArray<OTTNote>, samples: Float32Array, sampleRate: number): OTTNote[] {
   const parts: OTTNote[][] = [];
   for (const n of notes) {
     const last = parts[parts.length - 1];
     if (last && n.startTimeSeconds - end(last[last.length - 1]) < 0.3) last.push(n);
     else parts.push([n]);
   }
+  if (!parts.length) return [];
   // the playing is whatever sounds longest
   const length = (p: OTTNote[]) => p.reduce((s, n) => s + n.durationSeconds * n.amplitude, 0);
   const tune = parts.reduce((b, p, i) => (length(p) > length(parts[b]) ? i : b), 0);
-  if (!parts.length) return [];
   const loud = median(parts[tune].map((n) => n.amplitude));
   const talking = (p: OTTNote[]) =>
-    median(p.map((n) => n.durationSeconds)) < 0.2 && median(p.map((n) => n.amplitude)) < loud * 0.85;
+    median(p.map((n) => n.durationSeconds)) < 0.2 &&
+    median(p.map((n) => n.amplitude)) < loud * 0.85 &&
+    holdsPitch(samples, sampleRate, p[0].startTimeSeconds, end(p[p.length - 1])) < 0.5;
   let from = tune;
   while (from > 0 && !talking(parts[from - 1])) from--;
   let to = tune;

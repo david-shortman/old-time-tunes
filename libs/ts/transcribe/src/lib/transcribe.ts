@@ -32,7 +32,7 @@ export async function transcribeAudio(
   const output = await m.run(samples, (done, total) => onProgress?.(done / total));
   const t3 = performance.now();
   let notes = outputToNotes(output, post);
-  if (post.monophonic ?? true) notes = trimTalking(dropRinging(notes, samples, AUDIO_SAMPLE_RATE));
+  if (post.monophonic ?? true) notes = trimTalking(dropRinging(notes, samples, AUDIO_SAMPLE_RATE), samples, AUDIO_SAMPLE_RATE);
   const t4 = performance.now();
   return {
     notes,

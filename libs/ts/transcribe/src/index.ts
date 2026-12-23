@@ -3,7 +3,7 @@ export type { TranscribeResult, TranscribeTiming } from './lib/transcribe';
 export { BasicPitchOnnx } from './lib/model';
 export type { ModelOptions, ModelOutput } from './lib/model';
 export { outputToNotes } from './lib/postprocess';
-export { pickMelody, trimTalking, dropRinging } from './lib/melody';
+export { pickMelody, trimTalking, dropRinging, holdsPitch } from './lib/melody';
 export type { PostprocessOptions } from './lib/postprocess';
 export { decodeToModelRate } from './lib/audio';
 export { windowAudio, unwrapOutput, outputFramesFor } from './lib/windowing';

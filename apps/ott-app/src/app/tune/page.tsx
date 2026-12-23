@@ -56,6 +56,7 @@ function TuneView() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audio, setAudio] = useState<Blob | null>(null);
   const [fullEditor, setFullEditor] = useState(false);
+  const [again, setAgain] = useState(false);
   const stayAwake = useAwake();
   const [noSound, setNoSound] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -271,14 +272,22 @@ function TuneView() {
         </>
       ) : (
         <>
-          {tune.transcription.length === 0 ? (
+          {tune.transcription.length === 0 || again ? (
             <>
               <section className={styles.whole}>
                 <h2>The whole recording</h2>
                 {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
                 <audio controls src={audioUrl} />
               </section>
-              <NoteFinder tune={tune} audio={audio} onFound={setTune} />
+              <NoteFinder
+                tune={tune}
+                audio={audio}
+                onFound={(next) => {
+                  keepPlace(id, 0);
+                  setTune(next);
+                  setAgain(false);
+                }}
+              />
             </>
           ) : (
             <>
@@ -359,6 +368,24 @@ function TuneView() {
               }}
             >
               Full note editor
+            </button>
+          )}
+          {tune.transcription.length > 0 && audio && !again && (
+            <button
+              className={styles.secondary}
+              onClick={() => {
+                if (
+                  !window.confirm(
+                    'Listen again and work out the notes from scratch? Any notes you’ve fixed will be replaced.'
+                  )
+                )
+                  return;
+                setFullEditor(false);
+                setAgain(true);
+                window.scrollTo(0, 0);
+              }}
+            >
+              Work out the notes again
             </button>
           )}
           <button className={styles.danger} onClick={() => void remove()}>

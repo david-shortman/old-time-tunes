@@ -58,7 +58,7 @@ type Props = {
 
 export const ROW_H = 24;
 const RULER_H = 26;
-const GUTTER_W = 76;
+const GUTTER_W = 84;
 const LANE_H = 28;
 const STAFF_H = 112;
 const SPACE = 10; // px per staff space
@@ -86,6 +86,62 @@ type Menu = {
   time: number;
   noteIndex: number | null;
 };
+
+const G4 = 4 + 7 * 4;
+const SHARP_STEPS = [38, 35, 39, 36, 33, 37, 34]; // F5 C5 G5 D5 A4 E5 B4
+const FLAT_STEPS = [34, 37, 33, 36, 32, 35, 31]; // B4 E5 A4 D5 G4 C5 F4
+
+/** The clef and key signature, in the fixed column so the first notes never land on them. */
+function StaffHead({ sharps }: { sharps: number }) {
+  const scale = SPACE / FONT_SPACE;
+  const bottom = 42 + 4 * SPACE;
+  const yStep = (step: number) =>
+    bottom - (step - TREBLE_BOTTOM_STEP) * (SPACE / 2);
+  const steps =
+    sharps > 0 ? SHARP_STEPS.slice(0, sharps) : FLAT_STEPS.slice(0, -sharps);
+  const mark = GLYPHS[sharps > 0 ? 'accidentalSharp' : 'accidentalFlat'];
+  const start = 36;
+  // seven of them have to squeeze up a little
+  const apart = Math.min(
+    9.5,
+    (GUTTER_W - start - 11) / (steps.length - 1 || 1)
+  );
+  return (
+    <svg
+      width={GUTTER_W - 1}
+      height={STAFF_H}
+      className={styles.staff}
+      role="img"
+      aria-label="Staff"
+    >
+      {[0, 1, 2, 3, 4].map((i) => (
+        <line
+          key={i}
+          x1={0}
+          x2={GUTTER_W}
+          y1={bottom - i * SPACE}
+          y2={bottom - i * SPACE}
+          className={styles.staffLine}
+        />
+      ))}
+      <path
+        d={GLYPHS.gClef.d}
+        transform={`translate(5 ${yStep(G4)}) scale(${scale})`}
+        className={styles.staffGlyph}
+      />
+      {steps.map((step, i) => (
+        <path
+          key={step}
+          d={mark.d}
+          transform={`translate(${start + i * apart} ${yStep(
+            step
+          )}) scale(${scale})`}
+          className={styles.staffGlyph}
+        />
+      ))}
+    </svg>
+  );
+}
 
 /**
  * Zoomable, scrubbable timeline. Waveform lanes, a treble staff, a beat ruler and a note lane share
@@ -700,16 +756,10 @@ export function NoteEditor({
     const bottom = lanesH + 42 + 4 * SPACE; // y of the bottom line (E4)
     const yStep = (step: number) =>
       bottom - (step - TREBLE_BOTTOM_STEP) * (SPACE / 2);
-    const G4 = 4 + 7 * 4;
-    const SHARP_STEPS = [38, 35, 39, 36, 33, 37, 34]; // F5 C5 G5 D5 A4 E5 B4
-    const FLAT_STEPS = [34, 37, 33, 36, 32, 35, 31]; // B4 E5 A4 D5 G4 C5 F4
-    const sigSteps =
-      sharps > 0 ? SHARP_STEPS.slice(0, sharps) : FLAT_STEPS.slice(0, -sharps);
     const headW = GLYPHS.noteheadBlack.xMax * sc;
     const stemW = 1.3;
     // Bravura anchors: stemUpSE ≈ (1.18, 0.168) spaces, stemDownNW ≈ (0, −0.168)
     const stemAnchorDy = 0.168 * SPACE;
-    const flagScale = 0.8;
     const glyph = (
       name: keyof typeof GLYPHS,
       gx: number,
@@ -747,17 +797,6 @@ export function NoteEditor({
               className={styles.staffBar}
             />
           ))}
-        {glyph('gClef', 6, yStep(G4), styles.staffGlyph)}
-        {sigSteps.map((st, i) => (
-          <g key={i}>
-            {glyph(
-              sharps > 0 ? 'accidentalSharp' : 'accidentalFlat',
-              44 + i * 9,
-              yStep(st),
-              styles.staffGlyph
-            )}
-          </g>
-        ))}
         {shown.map((n, i) => {
           const sp = spell(n.pitchMidi, sharps);
           const y = yStep(sp.step);
@@ -829,7 +868,7 @@ export function NoteEditor({
                   stemUp ? stemX - stemW / 2 : stemX + stemW / 2,
                   stemEnd,
                   styles.staffHead,
-                  sc * flagScale
+                  sc
                 )}
               {dotted &&
                 glyph(
@@ -987,11 +1026,7 @@ export function NoteEditor({
               {l.label}
             </div>
           ))}
-          {showStaff && (
-            <div className={styles.gutterLane} style={{ height: STAFF_H }}>
-              staff
-            </div>
-          )}
+          {showStaff && <StaffHead sharps={keySignatureSharps(keyInfo)} />}
           <div className={styles.gutterRuler} style={{ height: RULER_H }}>
             {keyInfo.name}
           </div>

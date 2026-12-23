@@ -21,7 +21,9 @@ const toPath = (o) => {
   }
   return d;
 };
-const out = Object.fromEntries(want.map((name) => { const g = font.glyphs[name]; return [name, { d: toPath(g.o), xMin: g.x_min, xMax: g.x_max, yMin: g.y_min, yMax: g.y_max }]; }));
+// VexFlow lists each glyph's size in 250 units to a staff space, but its outlines are drawn 1.44 times bigger
+const size = (v) => Math.round(v * 1.44);
+const out = Object.fromEntries(want.map((name) => { const g = font.glyphs[name]; return [name, { d: toPath(g.o), xMin: size(g.x_min), xMax: size(g.x_max), yMin: size(g.y_min), yMax: size(g.y_max) }]; }));
 writeFileSync('libs/react/playback/src/lib/glyphs.ts', `/**
  * A dozen SMuFL music glyphs as SVG paths, in font units with y pointing down (SVG convention).
  * Outlines are Bravura (Steinberg, SIL Open Font License 1.1) as packaged by VexFlow 4.2.5 (MIT);
@@ -29,6 +31,6 @@ writeFileSync('libs/react/playback/src/lib/glyphs.ts', `/**
  * FONT_SPACE units, so scale by (spacePx / FONT_SPACE).
  */
 export type Glyph = { d: string; xMin: number; xMax: number; yMin: number; yMax: number };
-export const FONT_SPACE = 250;
+export const FONT_SPACE = 360;
 export const GLYPHS: Record<${want.map((w) => `'${w}'`).join(' | ')}, Glyph> = ${JSON.stringify(out, null, 2)};
 `);

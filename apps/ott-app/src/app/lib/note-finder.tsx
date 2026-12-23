@@ -63,6 +63,7 @@ export function NoteFinder({ tune, audio, onFound }: Props) {
       onFound(
         await getRepository().update(tune.id, {
           transcription: notes,
+          playedTranscription: undefined, // that was the last set of notes
           grid: { bpm: tempo.bpm, offset: tempo.offset, key },
           // a guess: the naming screen offers it as one, and a named tune keeps what its person said
           ...(tune.status === 'toName' && !tune.key ? { key } : {}),

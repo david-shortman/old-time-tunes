@@ -1,5 +1,5 @@
 import type { OTTNote } from '@ot-tunes/notes';
-import { dropRinging, pickMelody, trimTalking } from './melody';
+import { dropRinging, holdsPitch, pickMelody, trimTalking } from './melody';
 
 const note = (pitchMidi: number, startTimeSeconds: number, durationSeconds = 0.3, amplitude = 0.8): OTTNote => ({
   pitchMidi,
@@ -40,17 +40,46 @@ describe('pickMelody', () => {
   });
 });
 
+/** Sound that follows a pitch over time, given as MIDI numbers. */
+const RATE = 11025;
+const sounding = (seconds: number, pitchAt: (t: number) => number | null) => {
+  const x = new Float32Array(seconds * RATE);
+  let phase = 0;
+  for (let i = 0; i < x.length; i++) {
+    const p = pitchAt(i / RATE);
+    if (p === null) continue;
+    phase += (440 * 2 ** ((p - 69) / 12)) / RATE;
+    x[i] = 0.5 * Math.sin(2 * Math.PI * phase);
+  }
+  return x;
+};
+/** up and down a fifth, three times a second, as a voice does */
+const sliding = (t: number) => 54 + 3.5 * Math.sin(2 * Math.PI * 3 * t);
+
+it('knows a held note from a sliding voice', () => {
+  const steps = sounding(2, (t) => [57, 54, 50, 54][Math.floor(t * 4) % 4]);
+  expect(holdsPitch(steps, RATE, 0, 2)).toBeGreaterThan(0.8);
+  expect(holdsPitch(sounding(2, sliding), RATE, 0, 2)).toBeLessThan(0.3);
+  expect(holdsPitch(new Float32Array(RATE), RATE, 0, 1)).toBe(0);
+});
+
 describe('trimTalking', () => {
   const tune = TUNE.map((p, i) => note(p, 3 + i * 0.3));
-  const talk = (at: number) => [57, 58, 56, 54, 53].map((p, i) => note(p, at + i * 0.12, 0.1, 0.45));
+  // what the model makes of talking, or of a quiet sung phrase: short, faint notes
+  const faint = (at: number) => [57, 58, 56, 54, 53].map((p, i) => note(p, at + i * 0.12, 0.1, 0.45));
+  const with_ = (before: (t: number) => number | null) => sounding(8, (t) => (t < 2.5 || t > 6.3 ? before(t) : 69));
+  const trim = (notes: OTTNote[], x: Float32Array) => trimTalking(notes, x, RATE);
 
   it('drops what was said before and after', () => {
-    expect(trimTalking([...talk(0.2), ...talk(1.2), ...tune, ...talk(6.5)])).toEqual(tune);
+    expect(trim([...faint(0.2), ...faint(1.2), ...tune, ...faint(6.5)], with_(sliding))).toEqual(tune);
+  });
+  it('keeps a faint phrase that holds its notes: someone singing the start', () => {
+    expect(trim([...faint(1.2), ...tune], with_((t) => (t < 1.5 ? 57 : 54)))).toHaveLength(13);
   });
   it('keeps quick playing before a pause', () => {
     const pickup = [69, 71, 73].map((p, i) => note(p, 1 + i * 0.14, 0.13));
-    expect(trimTalking([...pickup, ...tune])).toHaveLength(11);
-    expect(trimTalking([])).toEqual([]);
+    expect(trim([...pickup, ...tune], with_(sliding))).toHaveLength(11);
+    expect(trim([], new Float32Array(10))).toEqual([]);
   });
 });
 
