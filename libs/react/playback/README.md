@@ -13,20 +13,14 @@ import { OttReactPlayback } from '@old-time-tunes/ott-react-playback';
 />
 ```
 
-Two faces, sharing one transport (audio element, synth, playhead, speed, loop):
+There are two components:
 
-- **Player** (`learner-view.tsx`, `defaultMode="player"`, the library's tune page):
-  a snap-and-lock lane: the note being played sits locked on a "now" line,
-  big, with its fingerboard; a beat or two before the next onset the next card
-  winds up (a slight pull-back) and accelerates in to land exactly on the beat,
-  pushing the old card left where it shrinks and fades; one more card waits on
-  deck. Motion is a pure function of the playhead, so it has momentum while
-  playing and springs when you step with previous/next. Then transport, speed; under it a SoundCloud-style
-  strip: the whole recording's waveform with the played part coloured and the
-  current window marked, and four string rows (E A D G) of finger-number chips
-  zoomed to 8 s around the playhead. Click either strip to seek.
-- **Editor** (default on the add-recording page), with a "Preview player" button
-  to switch; the player has "Back to editor".
+- **`StepPlayer`** (the tune page, for learners): one note at a time, with its letter, finger and place on the
+  fingerboard. The learner taps for the next one, and nothing moves unless they move it. The tune is cut into phrases
+  of about two bars (`splitPhrases` in `lesson.ts`). "Play this phrase for me" plays the recording, slowed without
+  changing its pitch. Given `onNotesChange`, it also offers one-tap fixes: Higher, Lower, Not a note, Missed one after
+  this, The tune starts here, Undo.
+- **`OttReactPlayback`** (the full note editor, one step away on the tune page).
 
 What the editor shows, top to bottom:
 

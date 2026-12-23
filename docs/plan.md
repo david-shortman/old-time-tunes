@@ -59,9 +59,8 @@ Every recording carries one of these, chosen by whoever adds it and checked by a
 | Public domain | Host it, and say why it is |
 | Held by an archive | Describe it and link to it |
 
-**One to settle now:** the sample, Henry Reed's Soldier's Joy from the Library of Congress, is on the live site and in
-this public repository. We haven't confirmed we may do that. Katie playing Soldier's Joy would be a better first thing
-to hear anyway.
+The Library of Congress sample the app started with (Henry Reed's Soldier's Joy) was taken out on 2026-12-23, because we
+hadn't confirmed that we may host it.
 
 ## The four parts
 

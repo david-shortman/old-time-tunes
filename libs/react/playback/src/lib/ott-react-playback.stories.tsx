@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import type { OTTNote } from '@ot-tunes/notes';
 import { OttReactPlayback } from './ott-react-playback';
 import { midiToNoteName } from './fingering';
+import { StepPlayer } from './step-player';
 
 // Boil Them Cabbage Down, A part, eighth notes at 100 BPM
 const melody = [
@@ -31,4 +32,16 @@ export const SynthOnly: Story = {
     subtitle: 'synthetic, A part',
     notes,
   },
+};
+
+/** What a learner sees: one note, and nothing moves until they tap. */
+export const OneNoteAtATime: StoryObj<typeof StepPlayer> = {
+  render: () => (
+    <StepPlayer
+      notes={notes}
+      tuneKey="D major"
+      tempo={{ bpm: 100, offset: 0 }}
+      onNotesChange={() => undefined}
+    />
+  ),
 };

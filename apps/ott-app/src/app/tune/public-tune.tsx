@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import type { TuneRecord } from '@ot-tunes/library';
-import { OttReactPlayback } from '@old-time-tunes/ott-react-playback';
+import { StepPlayer } from '@old-time-tunes/ott-react-playback';
 import { accountsOn, openLibrary, useAccount } from '../lib/account';
 import { formatDuration } from '../lib/repository';
+import { spellingKey } from './spelling-key';
 import { share } from './who-can-hear';
 import styles from './tune.module.css';
 
@@ -100,22 +101,22 @@ export function PublicTune({ id }: { id: string }) {
         <p className={styles.muted}>
           {tune.hasAudio ? 'Loading the sound…' : 'The sound isn’t here yet.'}
         </p>
-      ) : tune.transcription.length === 0 ? (
-        <section className={styles.panel}>
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <audio controls src={audioUrl} style={{ width: '100%' }} />
-        </section>
       ) : (
-        <OttReactPlayback
-          audioUrl={audioUrl}
-          notes={tune.transcription}
-          playedNotes={tune.playedTranscription}
-          autoFit={false}
-          defaultMode="player"
-          playerOnly
-          fileName={tune.title.replace(/[^\w]+/g, '-').toLowerCase()}
-          initialGrid={tune.grid}
-        />
+        <>
+          {tune.transcription.length > 0 && (
+            <StepPlayer
+              notes={tune.transcription}
+              audioUrl={audioUrl}
+              tuneKey={spellingKey(tune)}
+              tempo={tune.grid}
+            />
+          )}
+          <section className={styles.whole}>
+            <h2>The whole recording</h2>
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <audio controls src={audioUrl} />
+          </section>
+        </>
       )}
       <div className={styles.row}>
         <button

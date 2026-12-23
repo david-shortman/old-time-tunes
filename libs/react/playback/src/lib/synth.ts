@@ -97,3 +97,53 @@ export function waveformPeaks(
   }
   return peaks;
 }
+
+let speaker: AudioContext | null = null;
+let ringing: GainNode | null = null;
+
+/** Sound one note now, about as long as a slow bow. Call it from a tap: phones won't make sound otherwise. */
+export function soundNote(pitchMidi: number, seconds = 0.9): void {
+  speaker ??= new AudioContext();
+  const ctx = speaker;
+  void ctx.resume().catch(() => undefined);
+  hush();
+  const now = ctx.currentTime + 0.01;
+  const osc = ctx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.value = 440 * Math.pow(2, (pitchMidi - 69) / 12);
+  const soften = ctx.createBiquadFilter();
+  soften.type = 'lowpass';
+  soften.frequency.value = Math.min(6000, osc.frequency.value * 5);
+  const bow = ctx.createGain();
+  bow.gain.setValueAtTime(0, now);
+  bow.gain.linearRampToValueAtTime(0.22, now + 0.03);
+  bow.gain.setValueAtTime(0.22, now + seconds - 0.25);
+  bow.gain.linearRampToValueAtTime(0, now + seconds);
+  osc.connect(soften).connect(bow).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + seconds + 0.05);
+  ringing = bow;
+}
+
+/** Stop the last sounded note, so quick taps don't pile up. */
+export function hush(): void {
+  if (!ringing || !speaker) return;
+  const t = speaker.currentTime;
+  ringing.gain.cancelScheduledValues(t);
+  ringing.gain.setTargetAtTime(0, t, 0.015);
+  ringing = null;
+}
+
+/**
+ * An iPhone's silent switch mutes sounds we make but not recordings, so half the player would go quiet.
+ * This asks for both to be treated as music. Call what it returns when done, or recording can't start.
+ */
+export function soundWithSilentSwitchOn(): () => void {
+  const session = (navigator as { audioSession?: { type: string } })
+    .audioSession;
+  if (!session) return () => undefined;
+  session.type = 'playback';
+  return () => {
+    session.type = 'auto';
+  };
+}

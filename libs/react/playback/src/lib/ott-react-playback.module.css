@@ -139,45 +139,4 @@
 .menuItem kbd { font: inherit; font-size: 0.75rem; color: var(--muted); border: 1px solid rgba(0,0,0,0.15); border-radius: 4px; padding: 0 5px; }
 .menuDanger { color: var(--rec-text, #a9300c); }
 
-/* ---- learner / player view */
-.learner { display: grid; gap: 16px; min-width: 0; }
-.learnerHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-.learnerNow { display: grid; grid-template-columns: minmax(0, 1fr) auto; min-width: 0; gap: 24px; align-items: center; background: var(--panel); border-radius: 14px; padding: 24px 28px; min-height: 300px; }
-.learnerNowText { display: grid; gap: 8px; align-content: center; }
-.learnerNote { font-size: 7rem; font-weight: 800; line-height: 0.95; letter-spacing: -0.02em; color: var(--accent); }
-.learnerFingering { font-size: 1.5rem; color: var(--ink, #241814); }
-.learnerNext { color: var(--muted); font-size: 1rem; margin-top: 6px; }
-.learnerBoard svg { width: 200px; height: 275px; }
-.learnerTime { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9rem; margin-left: 6px; }
-.strip { background: var(--panel); border-radius: 12px; padding: 12px 12px 8px; display: grid; gap: 4px; min-width: 0; overflow: hidden; }
-.stripWave { position: relative; cursor: pointer; }
-.stripWindow { position: absolute; top: 0; bottom: 0; background: rgba(47,111,159,0.08); border-left: 1px solid rgba(47,111,159,0.35); border-right: 1px solid rgba(47,111,159,0.35); pointer-events: none; }
-.stripPlayhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #d6336c; pointer-events: none; }
-.stripFingers { display: block; cursor: pointer; }
-.stripStringLabel { font-size: 10px; font-weight: 700; }
-.stripFinger { font-size: 11px; font-weight: 700; fill: var(--card, #ffffff); text-anchor: middle; }
-.stripLegend { color: var(--muted); font-size: 0.75rem; text-align: center; margin-top: 4px; }
-@media (max-width: 640px) {
-  .learnerNow { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .learnerNote { font-size: 4.5rem; }
-}
-
-/* ---- conveyor of upcoming fingerings */
-.conveyor { position: relative; height: 340px; overflow: hidden; background: var(--panel); border-radius: 14px; }
-.laneHint { position: absolute; right: 12px; top: 8px; font-size: 0.75rem; color: var(--muted); }
-.card { position: absolute; left: 0; top: 50%; width: 220px; display: grid; justify-items: center; gap: 4px; text-align: center; will-change: transform, opacity; pointer-events: none; }
-.cardNote { font-size: 4.5rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; }
-.cardCurrent .cardNote { font-size: 5.5rem; }
-.cardFingering { font-size: 1rem; color: var(--ink, #241814); }
-.cardCurrent .cardFingering { font-size: 1.15rem; font-weight: 600; }
-.cardBoard svg { width: 72px; height: 99px; }
-.cardBoardBig svg { width: 120px; height: 165px; }
-.conveyor .nowIdle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-@media (max-width: 640px) { .conveyor { height: 300px; } .cardNote { font-size: 3.2rem; } .cardCurrent .cardNote { font-size: 4rem; } }
-.conveyorNarrow .laneHint { display: none; }
-.conveyorNarrow .card { width: 124px; }
-.conveyorNarrow .cardFingering { font-size: 1rem; line-height: 1.2; }
-.conveyorNarrow .card:not(.cardCurrent) .cardFingering { visibility: hidden; }
-.conveyorNarrow .cardBoardBig svg { width: 100px; height: 138px; }
 @media (max-width: 640px) { .root { padding: 12px; } }
-.stripLegend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; box-sizing: border-box; }

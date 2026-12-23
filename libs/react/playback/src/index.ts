@@ -12,3 +12,6 @@ export {
 } from './lib/music';
 export type { KeyInfo, Tempo, NoteValue } from './lib/music';
 export { canMerge, mergeNotes } from './lib/edits';
+export { StepPlayer } from './lib/step-player';
+export type { StepPlayerProps } from './lib/step-player';
+export { splitPhrases, describeNote } from './lib/lesson';

@@ -1,15 +1,12 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import type { OTTNote } from '@ot-tunes/notes';
 import {
   groupTunes,
   keyTabs,
   searchTunes,
   type TuneSummary,
 } from '@ot-tunes/library';
-import { detectKey, estimateTempo } from '@old-time-tunes/ott-react-playback';
-import { getRepository } from './lib/repository';
 import { accountsOn, openLibrary, WhereItLives } from './lib/account';
 import { useLibrary, waiting } from './lib/use-library';
 import styles from './library.module.css';
@@ -18,12 +15,10 @@ const ALL = 'All';
 
 /** Every tune, by key and then tuning: how a jam runs, and how players retune. */
 export default function Library() {
-  const repo = getRepository();
   const { recordings, error: readError } = useLibrary();
   const [query, setQuery] = useState('');
   const [key, setKey] = useState(ALL);
   const [error, setError] = useState<string | null>(null);
-  const [seeding, setSeeding] = useState(false);
 
   const [everyones, setEveryones] = useState(false);
   const [open, setOpen] = useState<TuneSummary[] | null>(null);
@@ -65,41 +60,6 @@ export default function Library() {
     [searching, named, query, tunes, key]
   );
   const tunings = [...new Set(shown.map((t) => t.tuning))].sort();
-
-  const addSample = async () => {
-    setSeeding(true);
-    try {
-      const notes = (await (
-        await fetch('/samples/henry-reed-soldiers-joy.notes.json')
-      ).json()) as OTTNote[];
-      const audio = await (
-        await fetch('/samples/henry-reed-soldiers-joy.mp3')
-      ).blob();
-      const k = detectKey(notes);
-      const t = estimateTempo(notes);
-      await repo.create({
-        title: "Soldier's Joy",
-        aka: ['Payday in the Army'],
-        instrument: 'fiddle',
-        key: k.name,
-        tuning: 'GDAE (standard)',
-        performer: 'Henry Reed',
-        source: 'Library of Congress, AFC 1999/016 · Glen Lyn, VA, 1967',
-        tags: ['reel', 'sample', 'field recording'],
-        notes:
-          'A classic. Fast and a little rough: a good test of what the transcriber gets right and wrong.',
-        durationSeconds: 72,
-        transcription: notes,
-        grid: { bpm: t.bpm, offset: t.offset, key: k.name },
-        audio,
-        fileName: 'henry-reed-soldiers-joy.mp3',
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setSeeding(false);
-    }
-  };
 
   return (
     <main className={styles.page}>
@@ -175,20 +135,15 @@ export default function Library() {
         <section className={styles.empty}>
           <h2>No tunes yet</h2>
           <p>
-            Record yourself playing, or add an old field recording to see how it
-            works.
+            Record yourself playing, or bring in a recording you already have.
           </p>
           <div className={styles.row}>
             <Link href="/record" className={styles.primary}>
               Record a tune
             </Link>
-            <button
-              className={styles.secondary}
-              onClick={() => void addSample()}
-              disabled={seeding}
-            >
-              {seeding ? 'Adding' : 'Add Henry Reed’s Soldier’s Joy'}
-            </button>
+            <Link href="/new" className={styles.secondary}>
+              Bring in a file
+            </Link>
           </div>
         </section>
       )}

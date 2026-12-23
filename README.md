@@ -45,9 +45,8 @@ npx nx serve ott-bp-api     # FastAPI on :8000 (optional: only for the "server" 
 npx nx serve ott-app        # Next.js on :4200 (production is a static export, see Firebase below)
 ```
 
-Open http://localhost:4200. The library starts empty; add a recording of yourself
-or the bundled Henry Reed "Soldier's Joy" sample (Library of Congress). The
-library is stored in the browser (IndexedDB) for now, so it lives on one device.
+Open http://localhost:4200. The library starts empty; record yourself or
+bring in a file. The library is stored in the browser (IndexedDB) for now, so it lives on one device.
 
 ## Checks
 

@@ -60,7 +60,7 @@ plus a handful of Cloud Functions later for things a client shouldn't do.
 | audio files | Cloud Storage | 1–10 MB each; resumable uploads with progress |
 | hosting | **Firebase Hosting (static)**, not App Hosting | the app is fully client-side; a static export on the CDN costs nothing at idle. See "Hosting" below. |
 | server-side chores | Cloud Functions (2nd gen) | later: delete audio when a variant is deleted, search tokens, exports, moderation of public tunes |
-| local dev | Emulator Suite | Auth, Firestore, Storage, Hosting; seeded with the Henry Reed sample |
+| local dev | Emulator Suite | Auth, Firestore, Storage, Hosting |
 
 ## Data model
 

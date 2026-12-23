@@ -1,5 +1,6 @@
 body:has(.page) { background: var(--listen); }
-.page { max-width: 960px; margin: 0 auto; padding: 16px 16px 64px; display: grid; gap: 16px; }
+.page { max-width: 632px; margin: 0 auto; padding: 16px 16px 64px; display: grid; gap: 16px; }
+.wide { max-width: 960px; }
 .crumbs { font-size: 0.9rem; color: var(--mute); display: flex; gap: 8px; }
 .crumbs a { color: var(--play); }
 .header { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
@@ -39,3 +40,9 @@ body:has(.page) { background: var(--listen); }
 .quietButton { justify-self: start; min-height: 44px; border: 0; background: none; padding: 0; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font: inherit; }
 .panel textarea { width: 100%; font: inherit; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; background: var(--card); color: var(--ink); }
 .panel label { font-weight: 600; }
+
+.whole { display: grid; gap: 8px; }
+.whole h2 { margin: 0; font-size: 1.15rem; }
+.whole audio { width: 100%; }
+.keeping { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
+.header a { color: var(--ink); font-weight: 600; display: inline-block; padding: 8px 0; }
