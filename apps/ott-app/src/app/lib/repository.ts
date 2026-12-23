@@ -5,12 +5,28 @@ import {
   type TuneRepository,
 } from '@ot-tunes/library';
 
-let repo: TuneRepository | null = null;
+const UID_KEY = 'ott-uid';
+let store: IndexedDbTuneRepository | null = null;
 
-/** One repository per page. Swap the implementation here when the library moves to the cloud. */
+/** This device's library, with the side that syncing needs. Pages use getRepository. */
+export function getStore(): IndexedDbTuneRepository {
+  if (!store) {
+    store = new IndexedDbTuneRepository();
+    // remembered so the right recordings show at once, before Firebase loads or without a signal
+    if (typeof window !== 'undefined')
+      store.owner = window.localStorage.getItem(UID_KEY);
+  }
+  return store;
+}
+
+export function setOwner(uid: string | null) {
+  getStore().owner = uid;
+  if (uid) window.localStorage.setItem(UID_KEY, uid);
+  else window.localStorage.removeItem(UID_KEY);
+}
+
 export function getRepository(): TuneRepository {
-  if (!repo) repo = new IndexedDbTuneRepository();
-  return repo;
+  return getStore();
 }
 
 let drafts: DraftStore | null = null;

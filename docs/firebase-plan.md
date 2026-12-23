@@ -5,6 +5,24 @@ visibility); step 1 of the rollout is in the repo. Replaces the browser-only
 IndexedDB library with a shared, signed-in library on Firebase, without adding
 a server to run.
 
+## As built, 2026-12-23 (this wins where the plan below differs)
+
+- **Project** `old-time-tunes`. It belongs to a personal account, so pass `--account` to the CLI.
+- **On:** email-link sign-in, Firestore (`us-east1`, delete protection on), Storage (`us-east1`, a no-cost
+  region). Neither location can be changed.
+- **The device saves first.** IndexedDB is the library the app reads. `SyncEngine` (`libs/ts/library`) copies
+  it to and from the account: audio first, then the recording and its notes in one batch. The newer edit
+  wins. Audio comes down the first time it is played. Firestore's own offline cache is not used.
+- **Data:** `recordings/{id}` with `ownerUid` and `visibility`, notes in `recordings/{id}/body/current` as one
+  JSON string, audio at `recordings/{ownerUid}/{id}`. No shared `tunes` collection: the October rules let any
+  signed-in person rename any tune, and overwrite any audio file.
+- **Signing out** takes the account's recordings off the device, except any not yet saved.
+- **Rules are tested** against the real rules engine: `npm run test:rules`, also in CI.
+- **Try it locally:** `npx firebase emulators:start --project demo-ott --only auth,firestore,storage`, then the
+  `ott-app-emulated` server. Sign-in links are at `127.0.0.1:9399/emulator/v1/projects/demo-ott/oobCodes`.
+- **Not done:** the public switch, limits on how much one account can store, App Check, a budget alert, a
+  proper sender address for the emails, turning off App Hosting.
+
 ## What we already have, and what that implies
 
 - Transcription runs in the browser (ONNX Runtime Web). No inference server.

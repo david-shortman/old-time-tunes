@@ -1,12 +1,18 @@
-import type { DraftStore, TuneRepository } from './repository';
+import type {
+  Deletion,
+  DraftStore,
+  SyncStore,
+  TuneRepository,
+} from './repository';
 import type { NewTune, RecordingDraft, TuneRecord, TuneSummary } from './types';
 
 const DB_NAME = 'ott-library';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const TUNES = 'tunes';
 const AUDIO = 'audio';
 const DRAFTS = 'drafts';
 const CHUNKS = 'draftChunks';
+const DELETIONS = 'deletions';
 
 const req = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -46,6 +52,8 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(DRAFTS))
         db.createObjectStore(DRAFTS, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(CHUNKS)) db.createObjectStore(CHUNKS);
+      if (!db.objectStoreNames.contains(DELETIONS))
+        db.createObjectStore(DELETIONS, { keyPath: 'id' });
     };
     dbPromise = req(open).then((db) => {
       // let another tab upgrade the database instead of blocking it
@@ -63,8 +71,24 @@ function openDb(): Promise<IDBDatabase> {
 }
 
 /** The tune library stored in this browser. Metadata and notes in one store, audio blobs in another. */
-export class IndexedDbTuneRepository implements TuneRepository {
+export class IndexedDbTuneRepository implements TuneRepository, SyncStore {
   readonly available = typeof indexedDB !== 'undefined';
+  owner: string | null = null;
+  /** where to get audio this device doesn't have yet */
+  fetchAudio: ((record: TuneRecord) => Promise<Blob>) | null = null;
+  private listeners = new Set<() => void>();
+
+  subscribe(onChange: () => void): () => void {
+    this.listeners.add(onChange);
+    return () => void this.listeners.delete(onChange);
+  }
+  private changed() {
+    this.listeners.forEach((f) => f());
+  }
+  /** Somebody else's recordings can be on a shared device; they are not for this person to see. */
+  private visible(r: TuneRecord) {
+    return !r.ownerUid || r.ownerUid === this.owner;
+  }
 
   private db(): Promise<IDBDatabase> {
     return openDb();
@@ -78,6 +102,7 @@ export class IndexedDbTuneRepository implements TuneRepository {
       >
     );
     return all
+      .filter((r) => this.visible(r))
       .map((r) => {
         const summary: TuneSummary = { ...r };
         delete (summary as Partial<TuneRecord>).transcription;
@@ -88,6 +113,11 @@ export class IndexedDbTuneRepository implements TuneRepository {
   }
 
   async get(id: string): Promise<TuneRecord | undefined> {
+    const r = await this.find(id);
+    return r && this.visible(r) ? r : undefined;
+  }
+
+  private async find(id: string): Promise<TuneRecord | undefined> {
     const db = await this.db();
     return req(
       db.transaction(TUNES).objectStore(TUNES).get(id) as IDBRequest<
@@ -97,6 +127,19 @@ export class IndexedDbTuneRepository implements TuneRepository {
   }
 
   async getAudio(id: string): Promise<Blob | undefined> {
+    const record = await this.get(id);
+    if (!record) return undefined;
+    const local = await this.localAudio(id);
+    if (local) return local;
+    if (!record.audioUploaded || !this.fetchAudio) return undefined;
+    const audio = await this.fetchAudio(record);
+    const tx = (await this.db()).transaction(AUDIO, 'readwrite');
+    tx.objectStore(AUDIO).put(audio, id);
+    await done(tx);
+    return audio;
+  }
+
+  async localAudio(id: string): Promise<Blob | undefined> {
     const db = await this.db();
     return req(
       db.transaction(AUDIO).objectStore(AUDIO).get(id) as IDBRequest<
@@ -120,11 +163,14 @@ export class IndexedDbTuneRepository implements TuneRepository {
       },
       createdAt: now,
       updatedAt: now,
+      ownerUid: this.owner ?? undefined,
+      dirty: true,
     };
     const tx = db.transaction([TUNES, AUDIO], 'readwrite');
     tx.objectStore(TUNES).put(record);
     tx.objectStore(AUDIO).put(audio, record.id);
     await done(tx);
+    this.changed();
     return record;
   }
 
@@ -146,18 +192,98 @@ export class IndexedDbTuneRepository implements TuneRepository {
       createdAt: current.createdAt,
       audio: current.audio,
       updatedAt: new Date().toISOString(),
+      dirty: true,
     };
     if (patch.transcription) next.noteCount = patch.transcription.length;
     store.put(next);
     await done(tx);
+    this.changed();
     return next;
   }
 
   async remove(id: string): Promise<void> {
     const db = await this.db();
-    const tx = db.transaction([TUNES, AUDIO], 'readwrite');
+    const record = await this.find(id);
+    const tx = db.transaction([TUNES, AUDIO, DELETIONS], 'readwrite');
     tx.objectStore(TUNES).delete(id);
     tx.objectStore(AUDIO).delete(id);
+    // remembered until the account has let go of it too, even if we are offline now
+    if (record?.ownerUid)
+      tx.objectStore(DELETIONS).put({ id, ownerUid: record.ownerUid });
+    await done(tx);
+    this.changed();
+  }
+
+  async all(): Promise<TuneRecord[]> {
+    const db = await this.db();
+    return req(
+      db.transaction(TUNES).objectStore(TUNES).getAll() as IDBRequest<
+        TuneRecord[]
+      >
+    );
+  }
+
+  async putFromAccount(record: TuneRecord): Promise<void> {
+    const tx = (await this.db()).transaction(TUNES, 'readwrite');
+    tx.objectStore(TUNES).put({
+      ...record,
+      dirty: false,
+      audioUploaded: true,
+    });
+    await done(tx);
+    this.changed();
+  }
+
+  /** Read, change, write in one transaction, so an edit made meanwhile is never lost. */
+  private async touch(id: string, change: (r: TuneRecord) => TuneRecord) {
+    const tx = (await this.db()).transaction(TUNES, 'readwrite');
+    const store = tx.objectStore(TUNES);
+    const r = await req(store.get(id) as IDBRequest<TuneRecord | undefined>);
+    if (r) store.put(change(r));
+    await done(tx);
+    this.changed();
+  }
+
+  markSynced(id: string, updatedAt: string): Promise<void> {
+    return this.touch(id, (r) =>
+      r.updatedAt === updatedAt ? { ...r, dirty: false } : r
+    );
+  }
+
+  markAudioUploaded(id: string, uploaded: boolean): Promise<void> {
+    return this.touch(id, (r) => ({ ...r, audioUploaded: uploaded }));
+  }
+
+  async forget(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    const tx = (await this.db()).transaction([TUNES, AUDIO], 'readwrite');
+    for (const id of ids) {
+      tx.objectStore(TUNES).delete(id);
+      tx.objectStore(AUDIO).delete(id);
+    }
+    await done(tx);
+    this.changed();
+  }
+
+  async adopt(uid: string): Promise<number> {
+    const mine = (await this.all()).filter((r) => !r.ownerUid);
+    for (const { id } of mine)
+      await this.touch(id, (r) => ({ ...r, ownerUid: uid, dirty: true }));
+    return mine.length;
+  }
+
+  async deletions(): Promise<Deletion[]> {
+    const db = await this.db();
+    return req(
+      db.transaction(DELETIONS).objectStore(DELETIONS).getAll() as IDBRequest<
+        Deletion[]
+      >
+    );
+  }
+
+  async clearDeletion(id: string): Promise<void> {
+    const tx = (await this.db()).transaction(DELETIONS, 'readwrite');
+    tx.objectStore(DELETIONS).delete(id);
     await done(tx);
   }
 }

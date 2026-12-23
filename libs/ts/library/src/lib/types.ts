@@ -53,6 +53,14 @@ export type TuneRecord = {
   grid?: SavedGrid;
   createdAt: string;
   updatedAt: string;
+  /** the account it belongs to; missing until someone signs in on this device */
+  ownerUid?: string;
+  /** missing means private */
+  visibility?: 'private' | 'public';
+  /** has changes the account doesn't have yet. Local bookkeeping, never uploaded. */
+  dirty?: boolean;
+  /** the account has the audio. Local bookkeeping, never uploaded. */
+  audioUploaded?: boolean;
 };
 
 /** What a list view needs; the transcription itself is loaded on demand. */
@@ -63,7 +71,14 @@ export type TuneSummary = Omit<
 
 export type NewTune = Omit<
   TuneRecord,
-  'id' | 'createdAt' | 'updatedAt' | 'noteCount' | 'audio'
+  | 'id'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'noteCount'
+  | 'audio'
+  | 'ownerUid'
+  | 'dirty'
+  | 'audioUploaded'
 > & { audio: Blob; fileName: string };
 
 /** Audio saved piece by piece while recording, so a crash or a dead battery costs seconds, not the take. */

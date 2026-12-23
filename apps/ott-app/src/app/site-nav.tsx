@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { AccountLink } from './lib/account';
 
 const PLACES = [
   { href: '/record', label: 'Record', at: ['/record'] },
@@ -23,6 +24,7 @@ export function SiteNav() {
             Record
           </Link>
         </nav>
+        <AccountLink />
       </header>
       <nav aria-label="main" className="tab-bar">
         {PLACES.map((p) => (

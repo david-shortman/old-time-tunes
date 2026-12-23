@@ -50,3 +50,5 @@ button { font: inherit; }
   /* recording, and naming what was just recorded, get the whole screen */
   body:has([data-full]) .tab-bar { display: none; }
 }
+.account-link { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; color: var(--ink); font-weight: 600; white-space: nowrap; }
+@media (min-width: 40.01rem) { .account-link { order: 2; margin-left: 0; } .top-nav { margin-left: auto; } }

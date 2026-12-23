@@ -1,64 +1,52 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // A recording belongs to whoever made it. Private until they make it public. No sharing in between.
+    match /recordings/{id} {
+      function uid() { return request.auth.uid; }
+      function signedIn() { return request.auth != null; }
+      function owns(data) { return signedIn() && data.ownerUid == uid(); }
+      function text(v, max) { return v is string && v.size() <= max; }
+      function optText(d, k, max) { return !(k in d) || text(d[k], max); }
+      function texts(v, max) { return v is list && v.size() <= max; }
 
-    function signedIn() { return request.auth != null; }
-    function isOwner(data) { return signedIn() && data.ownerUid == request.auth.uid; }
-    function str(v, max) { return v is string && v.size() <= max; }
-    function optStr(data, k, max) { return !(k in data) || data[k] == null || str(data[k], max); }
-    function strList(v, max) { return v is list && v.size() <= max; }
-
-    function validVariant(d) {
-      return str(d.tuneTitle, 200)
-        && strList(d.tuneAka, 20)
-        && d.visibility in ['private', 'public']
-        && d.instrument in ['fiddle', 'banjo', 'mandolin', 'guitar', 'voice', 'other']
-        && str(d.key, 40)
-        && optStr(d, 'tuning', 60)
-        && optStr(d, 'performer', 120)
-        && optStr(d, 'source', 300)
-        && strList(d.tags, 20)
-        && optStr(d, 'notes', 5000)
-        && d.durationSeconds is number && d.durationSeconds >= 0 && d.durationSeconds <= 3600
-        && d.noteCount is int && d.noteCount >= 0
-        && d.audio is map && str(d.audio.path, 300);
-    }
-
-    match /users/{uid} {
-      allow read: if signedIn();
-      allow write: if signedIn() && request.auth.uid == uid;
-    }
-
-    match /tunes/{tuneId} {
-      allow read: if true;
-      allow create, update: if signedIn()
-        && str(request.resource.data.title, 200)
-        && strList(request.resource.data.aka, 20)
-        && strList(request.resource.data.tags, 20);
-      allow delete: if false;
-    }
-
-    match /variants/{variantId} {
-      allow read: if resource.data.visibility == 'public' || isOwner(resource.data);
-      allow create: if signedIn()
-        && request.resource.data.ownerUid == request.auth.uid
-        && validVariant(request.resource.data);
-      allow update: if isOwner(resource.data)
-        && request.resource.data.ownerUid == resource.data.ownerUid
-        && validVariant(request.resource.data);
-      allow delete: if isOwner(resource.data);
-
-      function parent() { return get(/databases/$(database)/documents/variants/$(variantId)).data; }
-      function canReadParent() { return parent().visibility == 'public' || isOwner(parent()); }
-
-      match /transcription/{doc} {
-        allow read: if canReadParent();
-        allow write: if isOwner(parent()) && request.resource.data.notes is list && request.resource.data.notes.size() <= 5000;
+      function valid(d) {
+        return d.keys().hasOnly(['id', 'ownerUid', 'visibility', 'title', 'status', 'recordedAt', 'aka',
+              'instrument', 'key', 'tuning', 'performer', 'source', 'tags', 'notes', 'durationSeconds',
+              'noteCount', 'audio', 'grid', 'createdAt', 'updatedAt'])
+          && d.id == id
+          && d.visibility in ['private', 'public']
+          && text(d.title, 200)
+          && optText(d, 'status', 10)
+          && optText(d, 'recordedAt', 40)
+          && texts(d.aka, 20)
+          && d.instrument in ['fiddle', 'banjo', 'mandolin', 'guitar', 'voice', 'other']
+          && text(d.key, 40)
+          && optText(d, 'tuning', 60)
+          && optText(d, 'performer', 120)
+          && optText(d, 'source', 300)
+          && texts(d.tags, 20)
+          && optText(d, 'notes', 5000)
+          && d.durationSeconds is number && d.durationSeconds >= 0 && d.durationSeconds <= 7200
+          && d.noteCount is int && d.noteCount >= 0
+          && d.audio is map && d.audio.keys().hasOnly(['fileName', 'mimeType', 'bytes'])
+          && text(d.audio.fileName, 300) && text(d.audio.mimeType, 100)
+          && text(d.createdAt, 40) && text(d.updatedAt, 40);
       }
-      match /revisions/{rev} {
-        allow read: if canReadParent();
-        allow create: if isOwner(parent());
-        allow update, delete: if false;
+
+      allow read: if resource.data.visibility == 'public' || owns(resource.data);
+      allow create: if owns(request.resource.data) && valid(request.resource.data);
+      allow update: if owns(resource.data) && owns(request.resource.data) && valid(request.resource.data);
+      allow delete: if owns(resource.data);
+
+      // The notes, kept apart so lists stay small. Written in the same batch as the recording itself.
+      match /body/current {
+        function parent() { return /databases/$(database)/documents/recordings/$(id); }
+        allow read: if get(parent()).data.visibility == 'public' || owns(get(parent()).data);
+        allow create, update: if owns(getAfter(parent()).data)
+          && request.resource.data.keys().hasOnly(['json'])
+          && text(request.resource.data.json, 1000000);
+        allow delete: if owns(get(parent()).data);
       }
     }
   }

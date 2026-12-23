@@ -10,6 +10,7 @@ import {
   relativeDate,
   spokenTime,
 } from './lib/repository';
+import { WhereItLives } from './lib/account';
 import styles from './library.module.css';
 
 /** The library: search, filter, pick a tune to follow along with. */
@@ -35,8 +36,11 @@ export default function Library() {
       .then(setTunes)
       .catch((e: Error) => setError(e.message));
   };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(reload, []);
+  useEffect(() => {
+    reload();
+    return repo.subscribe(reload); // syncing adds recordings while you look
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const toName = useMemo(
     () => (tunes ?? []).filter((t) => t.status === 'toName'),
@@ -250,10 +254,7 @@ export default function Library() {
       </ul>
 
       {tunes && tunes.length > 0 && (
-        <p className={styles.footnote}>
-          This library is stored in this browser. Syncing between devices is
-          coming.
-        </p>
+        <WhereItLives className={styles.footnote} />
       )}
     </main>
   );

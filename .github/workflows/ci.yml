@@ -20,6 +20,12 @@ jobs:
       - run: npm ci
       - run: npx nx run-many -t lint test -p ott-app ott-react-playback ott-transcribe ott-library ott-notes
       - run: npx nx run ott-app:export
+      # who can read and write what, checked against the real rules engine
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npx -y firebase-tools@15 emulators:exec --project demo-ott --only firestore,storage 'node --test tools/firebase/rules.test.mjs'
       - uses: actions/upload-artifact@v4
         with:
           name: ott-app-static

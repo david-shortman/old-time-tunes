@@ -33,3 +33,4 @@ body:has(.page) { background: var(--listen); }
 .toName { display: grid; gap: 10px; }
 .toName h2 { font-size: 1.1rem; margin: 0; }
 @media (max-width: 40rem) { .toName .title { font-size: 1rem; } }
+.footnote a { color: var(--ink); font-weight: 600; }

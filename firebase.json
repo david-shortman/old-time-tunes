@@ -3,7 +3,11 @@
     "public": "apps/ott-app/out",
     "cleanUrls": true,
     "trailingSlash": false,
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
     "headers": [
       {
         "source": "**",
@@ -56,21 +60,28 @@
   },
   "emulators": {
     "auth": {
-      "port": 9099
+      "port": 9399
     },
     "firestore": {
-      "port": 8080
+      "port": 8380,
+      "websocketPort": 9350
     },
     "storage": {
-      "port": 9199
+      "port": 9499
     },
     "hosting": {
       "port": 5050
     },
     "ui": {
       "enabled": true,
-      "port": 4000
+      "port": 4300
     },
-    "singleProjectMode": true
+    "singleProjectMode": true,
+    "hub": {
+      "port": 4600
+    },
+    "logging": {
+      "port": 4700
+    }
   }
 }

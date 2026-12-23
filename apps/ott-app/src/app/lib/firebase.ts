@@ -4,8 +4,6 @@ import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
 import {
   connectFirestoreEmulator,
   initializeFirestore,
-  persistentLocalCache,
-  persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 import {
@@ -44,18 +42,15 @@ export function getFirebase() {
   if (services) return services;
   const app = getApps()[0] ?? initializeApp(firebaseConfig);
   const auth = getAuth(app);
-  const db = initializeFirestore(app, {
-    localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
-    }),
-  });
+  // no Firestore cache: this device's library is the copy that works offline (see libs/ts/library sync.ts)
+  const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
   const storage = getStorage(app);
   if (useEmulators) {
-    connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9399', {
       disableWarnings: true,
     });
-    connectFirestoreEmulator(db, '127.0.0.1', 8080);
-    connectStorageEmulator(storage, '127.0.0.1', 9199);
+    connectFirestoreEmulator(db, '127.0.0.1', 8380);
+    connectStorageEmulator(storage, '127.0.0.1', 9499);
   }
   services = { app, auth, db, storage };
   return services;

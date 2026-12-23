@@ -1,4 +1,5 @@
 import { Besley, Libre_Franklin } from 'next/font/google';
+import { AccountProvider } from './lib/account';
 import { SiteNav } from './site-nav';
 import './global.css';
 
@@ -23,8 +24,10 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${head.variable} ${text.variable}`}>
       <body>
-        <SiteNav />
-        {children}
+        <AccountProvider>
+          <SiteNav />
+          {children}
+        </AccountProvider>
       </body>
     </html>
   );

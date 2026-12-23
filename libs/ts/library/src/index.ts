@@ -1,5 +1,14 @@
 export * from './lib/types';
-export type { DraftStore, TuneRepository } from './lib/repository';
+export type {
+  DraftStore,
+  RemoteLibrary,
+  RemoteNotes,
+  RemoteRecord,
+  SyncStore,
+  TuneRepository,
+} from './lib/repository';
+export { SyncEngine } from './lib/sync';
+export type { SyncStatus } from './lib/sync';
 export {
   IndexedDbDraftStore,
   IndexedDbTuneRepository,
