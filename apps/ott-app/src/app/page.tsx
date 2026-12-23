@@ -4,7 +4,12 @@ import Link from 'next/link';
 import type { OTTNote } from '@ot-tunes/notes';
 import { INSTRUMENTS, searchTunes, type TuneSummary } from '@ot-tunes/library';
 import { detectKey, estimateTempo } from '@old-time-tunes/ott-react-playback';
-import { formatDuration, getRepository, relativeDate } from './lib/repository';
+import {
+  formatDuration,
+  getRepository,
+  relativeDate,
+  spokenTime,
+} from './lib/repository';
 import styles from './library.module.css';
 
 /** The library: search, filter, pick a tune to follow along with. */
@@ -33,18 +38,26 @@ export default function Library() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(reload, []);
 
-  const keys = useMemo(
-    () => [...new Set((tunes ?? []).map((t) => t.key))].sort(),
+  const toName = useMemo(
+    () => (tunes ?? []).filter((t) => t.status === 'toName'),
     [tunes]
+  );
+  const named = useMemo(
+    () => (tunes ?? []).filter((t) => t.status !== 'toName'),
+    [tunes]
+  );
+  const keys = useMemo(
+    () => [...new Set(named.map((t) => t.key).filter(Boolean))].sort(),
+    [named]
   );
   const shown = useMemo(
     () =>
-      searchTunes(tunes ?? [], {
+      searchTunes(named, {
         query,
         instrument: instrument || undefined,
         key: key || undefined,
       }),
-    [tunes, query, instrument, key]
+    [named, query, instrument, key]
   );
 
   const addSample = async () => {
@@ -101,7 +114,25 @@ export default function Library() {
       )}
       {error && <p className={styles.error}>{error}</p>}
 
-      {tunes && tunes.length > 0 && (
+      {toName.length > 0 && (
+        <section className={styles.toName}>
+          <h2>To name: {toName.length}</h2>
+          <ul className={styles.list}>
+            {toName.map((t) => (
+              <li key={t.id}>
+                <Link href={`/record?id=${t.id}`} className={styles.card}>
+                  <span className={styles.title}>
+                    {spokenTime(t.recordedAt ?? t.createdAt)}
+                  </span>
+                  <span>{formatDuration(t.durationSeconds)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {named.length > 0 && (
         <div className={styles.toolbar}>
           <input
             className={styles.search}
@@ -119,7 +150,7 @@ export default function Library() {
               all
             </button>
             {INSTRUMENTS.filter((i) =>
-              tunes.some((t) => t.instrument === i)
+              named.some((t) => t.instrument === i)
             ).map((i) => (
               <button
                 key={i}
@@ -160,8 +191,8 @@ export default function Library() {
             recording to see how it works.
           </p>
           <div className={styles.row}>
-            <Link href="/new" className={styles.primary}>
-              + Add a recording
+            <Link href="/record" className={styles.primary}>
+              Record a tune
             </Link>
             <button
               className={styles.secondary}
@@ -174,7 +205,7 @@ export default function Library() {
         </section>
       )}
 
-      {tunes && tunes.length > 0 && shown.length === 0 && (
+      {named.length > 0 && shown.length === 0 && (
         <p className={styles.muted}>
           Nothing matches. Try fewer words or clear the filters.
         </p>
@@ -190,7 +221,7 @@ export default function Library() {
                   <span className={styles.aka}>also {t.aka.join(', ')}</span>
                 )}
                 <span className={styles.meta}>
-                  {t.instrument} · {t.key}
+                  {[t.instrument, t.key].filter(Boolean).join(' · ')}
                   {t.tuning ? ` · ${t.tuning}` : ''}
                   {t.performer ? ` · ${t.performer}` : ''}
                 </span>
@@ -206,7 +237,9 @@ export default function Library() {
               </div>
               <div className={styles.cardSide}>
                 <span>{formatDuration(t.durationSeconds)}</span>
-                <span className={styles.muted}>{t.noteCount} notes</span>
+                {t.noteCount > 0 && (
+                  <span className={styles.muted}>{t.noteCount} notes</span>
+                )}
                 <span className={styles.muted}>
                   {relativeDate(t.updatedAt)}
                 </span>

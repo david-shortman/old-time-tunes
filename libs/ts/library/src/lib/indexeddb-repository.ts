@@ -1,10 +1,12 @@
-import type { TuneRepository } from './repository';
-import type { NewTune, TuneRecord, TuneSummary } from './types';
+import type { DraftStore, TuneRepository } from './repository';
+import type { NewTune, RecordingDraft, TuneRecord, TuneSummary } from './types';
 
 const DB_NAME = 'ott-library';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const TUNES = 'tunes';
 const AUDIO = 'audio';
+const DRAFTS = 'drafts';
+const CHUNKS = 'draftChunks';
 
 const req = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -24,30 +26,48 @@ const newId = () =>
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 
+let dbPromise: Promise<IDBDatabase> | null = null;
+
+function openDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined')
+    return Promise.reject(
+      new Error('IndexedDB is not available in this browser')
+    );
+  if (!dbPromise) {
+    const open = indexedDB.open(DB_NAME, DB_VERSION);
+    open.onupgradeneeded = () => {
+      const db = open.result;
+      if (!db.objectStoreNames.contains(TUNES))
+        db.createObjectStore(TUNES, { keyPath: 'id' }).createIndex(
+          'updatedAt',
+          'updatedAt'
+        );
+      if (!db.objectStoreNames.contains(AUDIO)) db.createObjectStore(AUDIO);
+      if (!db.objectStoreNames.contains(DRAFTS))
+        db.createObjectStore(DRAFTS, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(CHUNKS)) db.createObjectStore(CHUNKS);
+    };
+    dbPromise = req(open).then((db) => {
+      // let another tab upgrade the database instead of blocking it
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      return db;
+    });
+    dbPromise.catch(() => {
+      dbPromise = null;
+    });
+  }
+  return dbPromise;
+}
+
 /** The tune library stored in this browser. Metadata and notes in one store, audio blobs in another. */
 export class IndexedDbTuneRepository implements TuneRepository {
   readonly available = typeof indexedDB !== 'undefined';
-  private dbPromise: Promise<IDBDatabase> | null = null;
 
   private db(): Promise<IDBDatabase> {
-    if (!this.available)
-      return Promise.reject(
-        new Error('IndexedDB is not available in this browser')
-      );
-    if (!this.dbPromise) {
-      const open = indexedDB.open(DB_NAME, DB_VERSION);
-      open.onupgradeneeded = () => {
-        const db = open.result;
-        if (!db.objectStoreNames.contains(TUNES))
-          db.createObjectStore(TUNES, { keyPath: 'id' }).createIndex(
-            'updatedAt',
-            'updatedAt'
-          );
-        if (!db.objectStoreNames.contains(AUDIO)) db.createObjectStore(AUDIO);
-      };
-      this.dbPromise = req(open);
-    }
-    return this.dbPromise;
+    return openDb();
   }
 
   async list(): Promise<TuneSummary[]> {
@@ -139,5 +159,55 @@ export class IndexedDbTuneRepository implements TuneRepository {
     tx.objectStore(TUNES).delete(id);
     tx.objectStore(AUDIO).delete(id);
     await done(tx);
+  }
+}
+
+export class IndexedDbDraftStore implements DraftStore {
+  async begin(draft: RecordingDraft): Promise<void> {
+    const tx = (await openDb()).transaction(DRAFTS, 'readwrite');
+    tx.objectStore(DRAFTS).put(draft);
+    await done(tx);
+  }
+
+  async append(id: string, seq: number, chunk: Blob): Promise<void> {
+    const tx = (await openDb()).transaction(CHUNKS, 'readwrite');
+    tx.objectStore(CHUNKS).put(chunk, [id, seq]);
+    await done(tx);
+  }
+
+  async assemble(
+    id: string
+  ): Promise<{ audio: Blob; pieces: number } | undefined> {
+    const tx = (await openDb()).transaction([DRAFTS, CHUNKS]);
+    const draft = tx.objectStore(DRAFTS).get(id) as IDBRequest<
+      RecordingDraft | undefined
+    >;
+    const chunks = tx
+      .objectStore(CHUNKS)
+      .getAll(IDBKeyRange.bound([id, 0], [id, Infinity])) as IDBRequest<Blob[]>;
+    await done(tx);
+    if (!chunks.result.length) return undefined;
+    return {
+      audio: new Blob(chunks.result, {
+        type: draft.result?.mimeType || chunks.result[0].type,
+      }),
+      pieces: chunks.result.length,
+    };
+  }
+
+  async discard(id: string): Promise<void> {
+    const tx = (await openDb()).transaction([DRAFTS, CHUNKS], 'readwrite');
+    tx.objectStore(DRAFTS).delete(id);
+    tx.objectStore(CHUNKS).delete(IDBKeyRange.bound([id, 0], [id, Infinity]));
+    await done(tx);
+  }
+
+  async list(): Promise<RecordingDraft[]> {
+    const db = await openDb();
+    return req(
+      db.transaction(DRAFTS).objectStore(DRAFTS).getAll() as IDBRequest<
+        RecordingDraft[]
+      >
+    );
   }
 }

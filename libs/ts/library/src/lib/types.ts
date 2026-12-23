@@ -26,7 +26,12 @@ export type SavedGrid = { bpm: number; offset: number; key: string };
 /** Everything the library knows about one recorded variant of a tune. */
 export type TuneRecord = {
   id: string;
+  /** empty until someone names it; see `status` */
   title: string;
+  /** a fresh recording waits as 'toName'. Missing means named, as every record was before this field. */
+  status?: 'toName' | 'named';
+  /** when it was played, for recordings made in the app */
+  recordedAt?: string;
   /** other names the tune goes by */
   aka: string[];
   instrument: Instrument;
@@ -60,3 +65,11 @@ export type NewTune = Omit<
   TuneRecord,
   'id' | 'createdAt' | 'updatedAt' | 'noteCount' | 'audio'
 > & { audio: Blob; fileName: string };
+
+/** Audio saved piece by piece while recording, so a crash or a dead battery costs seconds, not the take. */
+export type RecordingDraft = {
+  id: string;
+  startedAt: string;
+  mimeType: string;
+  tuning?: string;
+};

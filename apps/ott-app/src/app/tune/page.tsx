@@ -174,7 +174,7 @@ function TuneView() {
             <p className={styles.aka}>also known as {tune.aka.join(', ')}</p>
           )}
           <p className={styles.meta}>
-            {tune.instrument} · {tune.key}
+            {[tune.instrument, tune.key].filter(Boolean).join(' · ')}
             {tune.tuning ? ` · ${tune.tuning}` : ''}
             {tune.performer ? ` · played by ${tune.performer}` : ''} ·{' '}
             {formatDuration(tune.durationSeconds)}
@@ -243,7 +243,16 @@ function TuneView() {
 
       {error && <p className={styles.error}>{error}</p>}
 
-      {audioUrl ? (
+      {audioUrl && tune.transcription.length === 0 ? (
+        <section className={styles.panel}>
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <audio controls src={audioUrl} style={{ width: '100%' }} />
+          <p className={styles.muted}>
+            The notes and fingerings for this one haven&apos;t been worked out
+            yet.
+          </p>
+        </section>
+      ) : audioUrl ? (
         <OttReactPlayback
           title={undefined}
           subtitle="changes to notes save automatically"
