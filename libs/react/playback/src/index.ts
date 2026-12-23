@@ -1,6 +1,6 @@
 export * from './lib/ott-react-playback';
-export { violinFingering, midiToNoteName } from './lib/fingering';
-export type { Fingering, ViolinString } from './lib/fingering';
+export { stringsFor, violinFingering, midiToNoteName } from './lib/fingering';
+export type { Fingering, OpenString } from './lib/fingering';
 export { renderNotes, waveformPeaks, decodeAudioUrl } from './lib/synth';
 export {
   detectKey,

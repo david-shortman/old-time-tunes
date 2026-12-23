@@ -24,7 +24,7 @@ import {
 import { useLibrary } from '../lib/use-library';
 import { NoteFinder } from '../lib/note-finder';
 import { PublicTune } from './public-tune';
-import { spellingKey } from './spelling-key';
+import { spellingKey, stringsOf } from './how-its-played';
 import { WhoCanHear } from './who-can-hear';
 import styles from './tune.module.css';
 
@@ -252,6 +252,7 @@ function TuneView() {
             notes={tune.transcription}
             playedNotes={tune.playedTranscription}
             autoFit={false}
+            strings={stringsOf(tune)}
             fileName={tune.title.replace(/[^\w]+/g, '-').toLowerCase()}
             initialGrid={tune.grid}
             onNotesChange={(active, st) => {
@@ -274,6 +275,7 @@ function TuneView() {
               notes={tune.transcription}
               audioUrl={audioUrl}
               tuneKey={spellingKey(tune)}
+              strings={stringsOf(tune)}
               tempo={tune.grid}
               onNotesChange={(notes) => {
                 setTune((t) => (t ? { ...t, transcription: notes } : t));

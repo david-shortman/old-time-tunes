@@ -1,16 +1,20 @@
-import { OPEN_STRINGS, type Fingering } from './fingering';
+import { STANDARD, type Fingering, type OpenString } from './fingering';
 import styles from './ott-react-playback.module.css';
 
-type Props = { fingering: Fingering | null };
+type Props = {
+  fingering: Fingering | null;
+  /** lowest first; standard tuning unless told otherwise */
+  strings?: ReadonlyArray<OpenString>;
+};
 
 const W = 160;
 const H = 220;
 const NUT_Y = 24;
 const STEP = 22; // px per semitone down the fingerboard
-const STRING_X: Record<string, number> = { G: 32, D: 64, A: 96, E: 128 };
+const STRING_X = [32, 64, 96, 128]; // lowest string on the left, as the player sees it
 
 /** A first-position fiddle fingerboard with the active note marked. */
-export function Fingerboard({ fingering }: Props) {
+export function Fingerboard({ fingering, strings = STANDARD }: Props) {
   return (
     <svg
       className={styles.fingerboard}
@@ -43,9 +47,9 @@ export function Fingerboard({ fingering }: Props) {
           className={styles.fbTape}
         />
       ))}
-      {OPEN_STRINGS.map(([name]) => {
-        const x = STRING_X[name];
-        const open = fingering?.string === name && fingering.finger === 0;
+      {strings.map(({ name, letter }, place) => {
+        const x = STRING_X[place];
+        const open = fingering?.place === place && fingering.finger === 0;
         return (
           <g key={name}>
             <line
@@ -56,7 +60,7 @@ export function Fingerboard({ fingering }: Props) {
               className={open ? styles.fbStringActive : styles.fbString}
             />
             <text x={x} y={14} className={styles.fbStringLabel}>
-              {name}
+              {letter.replace('#', '♯')}
             </text>
           </g>
         );
@@ -64,13 +68,13 @@ export function Fingerboard({ fingering }: Props) {
       {fingering && fingering.finger > 0 && fingering.semitones <= 7 && (
         <g>
           <circle
-            cx={STRING_X[fingering.string]}
+            cx={STRING_X[fingering.place]}
             cy={NUT_Y + fingering.semitones * STEP}
             r={9}
             className={styles.fbDot}
           />
           <text
-            x={STRING_X[fingering.string]}
+            x={STRING_X[fingering.place]}
             y={NUT_Y + fingering.semitones * STEP + 4}
             className={styles.fbDotLabel}
           >

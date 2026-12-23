@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Midi } from '@tonejs/midi';
 import type { OTTNote } from '@ot-tunes/notes';
-import { violinFingering } from './fingering';
+import { STANDARD, violinFingering, type OpenString } from './fingering';
 import { decodeAudioUrl, notesEnd, renderNotes } from './synth';
 import { NoteEditor, type Lane } from './note-editor';
 import { canMerge, mergeNotes } from './edits';
@@ -69,6 +69,8 @@ export type OttReactPlaybackProps = {
   initialGrid?: Grid;
   /** Fires when the user changes key, tempo or downbeat. */
   onGridChange?: (grid: Grid) => void;
+  /** how it's tuned, lowest string first. Null leaves the fingers out. */
+  strings?: ReadonlyArray<OpenString> | null;
 };
 
 export type LoopRegion = { start: number; end: number };
@@ -106,6 +108,7 @@ export function OttReactPlayback({
   fileName = 'notes',
   initialGrid,
   onGridChange,
+  strings = STANDARD,
 }: OttReactPlaybackProps) {
   // ---- grid: detected from the as-played notes unless a saved grid is given
   const playedSource = useMemo(
@@ -358,7 +361,10 @@ export function OttReactPlayback({
     [notes, currentTime]
   );
   const activeNote = activeIndex >= 0 ? notes[activeIndex] : null;
-  const fingering = activeNote ? violinFingering(activeNote.pitchMidi) : null;
+  const fingering =
+    activeNote && strings
+      ? violinFingering(activeNote.pitchMidi, strings)
+      : null;
   const anchor = selected.length ? selected[selected.length - 1] : -1;
   const selectedNote =
     selected.length === 1 && anchor < notes.length ? notes[anchor] : null;
@@ -554,7 +560,7 @@ export function OttReactPlayback({
           <div>
             <div className={styles.nowNote}>{activeNote.noteName}</div>
             <div className={styles.nowFingering}>
-              {fingering?.label ?? 'outside fiddle range'}
+              {strings ? fingering?.label ?? 'lower than this fiddle goes' : ''}
             </div>
           </div>
         ) : (
@@ -564,7 +570,7 @@ export function OttReactPlayback({
               : 'Press play. The current note and where to put your finger show here.'}
           </div>
         )}
-        <Fingerboard fingering={fingering} />
+        {strings && <Fingerboard fingering={fingering} strings={strings} />}
       </div>
 
       {banner && state.fitted && (
@@ -895,7 +901,11 @@ export function OttReactPlayback({
             {selectedNote
               ? `${selectedNote.noteName} · ${
                   nearestNoteValue(selectedNote.durationSeconds, tempo).name
-                } · ${violinFingering(selectedNote.pitchMidi)?.label ?? ''}`
+                } · ${
+                  (strings &&
+                    violinFingering(selectedNote.pitchMidi, strings)?.label) ??
+                  ''
+                }`
               : selectedNotes.length > 1
               ? `${selectedNotes.length} notes selected`
               : 'Edit'}

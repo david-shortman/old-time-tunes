@@ -136,6 +136,8 @@ WVU Libraries has a digital collection of over 2,000 West Virginia field recordi
 
 ## How we'll know it's working
 
+How we test against what musicians need, and where each need stands: [testing.md](testing.md).
+
 - Tunes with a sourced story and something to hear: **0 today, aim for 10, then 100**
 - Beginners who finish a first phrase, and a first tune
 - People arriving from search, and which tunes they came for

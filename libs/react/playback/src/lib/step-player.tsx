@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { OTTNote } from '@ot-tunes/notes';
 import { Fingerboard } from './fingerboard';
-import { violinFingering } from './fingering';
+import { STANDARD, violinFingering, type OpenString } from './fingering';
 import {
   addAfter,
   describeNote,
@@ -21,6 +21,8 @@ export type StepPlayerProps = {
   /** "D major": decides F♯ or G♭ */
   tuneKey?: string;
   tempo?: Tempo;
+  /** how it's tuned, lowest string first. Null shows the notes with no fingers. */
+  strings?: ReadonlyArray<OpenString> | null;
   /** Given only to someone who may fix the notes. */
   onNotesChange?: (notes: OTTNote[]) => void;
 };
@@ -40,6 +42,7 @@ export function StepPlayer({
   audioUrl,
   tuneKey,
   tempo,
+  strings = STANDARD,
   onNotesChange,
 }: StepPlayerProps) {
   const [notes, setNotes] = useState(() => sorted(given));
@@ -197,7 +200,7 @@ export function StepPlayer({
     sound(to[i].pitchMidi);
   };
 
-  const words = describeNote(note.pitchMidi, tuneKey);
+  const words = describeNote(note.pitchMidi, tuneKey, strings);
   const lastPhrase = phrase === phrases.length - 1;
 
   return (
@@ -278,11 +281,11 @@ export function StepPlayer({
           <button
             className={styles.card}
             onClick={next}
-            aria-label={`${words.spoken}. ${words.finger}${
-              words.hint ? `, ${words.hint}` : ''
-            }. Note ${i - first + 1} of ${
-              last - first + 1
-            }. Tap for the next note.`}
+            aria-label={`${[words.spoken, words.finger]
+              .filter(Boolean)
+              .join('. ')}${words.hint ? `, ${words.hint}` : ''}. Note ${
+              i - first + 1
+            } of ${last - first + 1}. Tap for the next note.`}
           >
             {/* a new key for each note, so two the same in a row still show a change */}
             <span key={i} className={styles.note}>
@@ -290,7 +293,12 @@ export function StepPlayer({
               <span className={styles.finger}>{words.finger}</span>
               <span className={styles.hint}>{words.hint}</span>
             </span>
-            <Fingerboard fingering={violinFingering(note.pitchMidi)} />
+            {strings && (
+              <Fingerboard
+                fingering={violinFingering(note.pitchMidi, strings)}
+                strings={strings}
+              />
+            )}
           </button>
           <div className={styles.moves}>
             <button

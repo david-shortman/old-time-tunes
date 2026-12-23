@@ -5,7 +5,7 @@ import type { TuneRecord } from '@ot-tunes/library';
 import { StepPlayer } from '@old-time-tunes/ott-react-playback';
 import { accountsOn, openLibrary, useAccount } from '../lib/account';
 import { formatDuration } from '../lib/repository';
-import { spellingKey } from './spelling-key';
+import { spellingKey, stringsOf } from './how-its-played';
 import { share } from './who-can-hear';
 import styles from './tune.module.css';
 
@@ -108,6 +108,7 @@ export function PublicTune({ id }: { id: string }) {
               notes={tune.transcription}
               audioUrl={audioUrl}
               tuneKey={spellingKey(tune)}
+              strings={stringsOf(tune)}
               tempo={tune.grid}
             />
           )}

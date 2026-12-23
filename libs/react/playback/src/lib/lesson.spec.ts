@@ -7,6 +7,7 @@ import {
   splitPhrases,
   startAt,
 } from './lesson';
+import { stringsFor, violinFingering } from './fingering';
 
 const tune = (starts: number[], pitch = 69): OTTNote[] =>
   starts.map((startTimeSeconds) => ({
@@ -85,8 +86,46 @@ describe('describeNote', () => {
   });
 
   it('says so when a fiddle can’t play it there', () => {
-    expect(describeNote(50).finger).toBe('Lower than a fiddle goes');
+    expect(describeNote(50).finger).toBe('Lower than this fiddle goes');
     expect(describeNote(90).finger).toBe('Higher than first position');
+  });
+});
+
+describe('other tunings', () => {
+  const finger = (midi: number, tuning?: string) =>
+    describeNote(midi, 'A major', stringsFor(tuning)).finger;
+
+  it('puts the finger where that fiddle needs it', () => {
+    // the G below the A string: 3rd finger on D in standard, 2nd on the low E in cross A
+    expect(finger(67)).toBe('3rd finger on the D string');
+    expect(finger(67, 'AEAE (cross A)')).toBe('2nd finger on the low E string');
+    expect(finger(64, 'AEAE (cross A)')).toBe('Open low E string');
+    expect(finger(76, 'GDAD (sawmill)')).toBe(
+      '1st finger on the high D string'
+    );
+    expect(finger(73, 'AEAC# (calico)')).toBe('Open C♯ string');
+    expect(finger(50, 'DDAD (dead man)')).toBe('Open low D string');
+  });
+
+  it('can play every scale note from the lowest string up, in every tuning', () => {
+    for (const t of ['GDAE', 'AEAE', 'ADAE', 'GDAD', 'AEAC#', 'DDAD']) {
+      const strings = stringsFor(t);
+      if (!strings) throw new Error(t);
+      strings.forEach((s, place) =>
+        expect(violinFingering(s.pitch, strings)).toMatchObject({
+          place,
+          finger: 0,
+        })
+      );
+    }
+  });
+
+  it('gives no finger when it does not know', () => {
+    expect(stringsFor('FCGD')).toBeNull();
+    expect(describeNote(69, 'A major', null)).toMatchObject({
+      letter: 'A',
+      finger: '',
+    });
   });
 });
 

@@ -1,6 +1,11 @@
 /** Cutting a tune into bites a beginner can finish, and naming notes the way a teacher would. */
 import type { OTTNote } from '@ot-tunes/notes';
-import { midiToNoteName, violinFingering } from './fingering';
+import {
+  STANDARD,
+  midiToNoteName,
+  violinFingering,
+  type OpenString,
+} from './fingering';
 import { ALL_KEYS, PC_NAMES, type Tempo } from './music';
 import { keySignatureSharps, spell } from './staff';
 
@@ -72,18 +77,31 @@ export type NoteWords = {
 
 const ORDINAL = ['', '1st', '2nd', '3rd', '4th'];
 
-export function describeNote(midi: number, key?: string): NoteWords {
+export function describeNote(
+  midi: number,
+  key?: string,
+  /** null when we don't know where the fingers go: another instrument, or a tuning we don't know */
+  strings: ReadonlyArray<OpenString> | null = STANDARD
+): NoteWords {
   const s = spell(midi, sharpsFor(key));
   const name = 'CDEFGAB'[s.letter];
   const sign = s.accidental === '#' ? '♯' : s.accidental === 'b' ? '♭' : '';
   const word = sign === '♯' ? ' sharp' : sign === '♭' ? ' flat' : '';
-  const f = violinFingering(midi);
-  let finger = 'Lower than a fiddle goes';
+  if (!strings)
+    return {
+      letter: `${name}${sign}`,
+      spoken: `${name}${word}`,
+      finger: '',
+      hint: '',
+    };
+  const f = violinFingering(midi, strings);
+  let finger = 'Lower than this fiddle goes';
   let hint = '';
+  const string = f?.string.replace('#', '♯');
   if (f && f.semitones > 7) finger = 'Higher than first position';
-  else if (f && f.finger === 0) finger = `Open ${f.string} string`;
+  else if (f && f.finger === 0) finger = `Open ${string} string`;
   else if (f) {
-    finger = `${ORDINAL[f.finger]} finger on the ${f.string} string`;
+    finger = `${ORDINAL[f.finger]} finger on the ${string} string`;
     if (f.variant === 'low')
       hint =
         f.finger === 1

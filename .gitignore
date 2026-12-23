@@ -73,3 +73,6 @@ apps/ott-app/out
 
 # personal recordings used for local inspection
 apps/ott-bp-api/eval/real/private-*
+
+# made-up takes for exploratory testing
+tools/explore/out

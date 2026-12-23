@@ -1,9 +1,17 @@
-/** First-position violin/fiddle fingering derived from a MIDI pitch. */
+/** First-position fiddle fingering derived from a MIDI pitch, for however the fiddle is tuned. */
 
-export type ViolinString = 'G' | 'D' | 'A' | 'E';
+export type OpenString = {
+  /** "A", or "low A" when the fiddle has two of them */
+  name: string;
+  letter: string;
+  pitch: number;
+};
 
 export type Fingering = {
-  string: ViolinString;
+  /** the string's name, e.g. "D" or "low E" */
+  string: string;
+  /** which string: 0 is the lowest */
+  place: number;
   /** 0 = open string, 1–4 = finger number */
   finger: 0 | 1 | 2 | 3 | 4;
   /** semitones above the open string */
@@ -14,13 +22,62 @@ export type Fingering = {
   label: string;
 };
 
-/** Open-string pitches, highest first so the lowest finger number wins. */
-export const OPEN_STRINGS: ReadonlyArray<readonly [ViolinString, number]> = [
-  ['E', 76],
-  ['A', 69],
-  ['D', 62],
-  ['G', 55],
+const string = (name: string, pitch: number): OpenString => ({
+  name,
+  letter: name.split(' ').pop() ?? name,
+  pitch,
+});
+
+/** Lowest string first. */
+export const STANDARD: ReadonlyArray<OpenString> = [
+  string('G', 55),
+  string('D', 62),
+  string('A', 69),
+  string('E', 76),
 ];
+
+const TUNINGS: Record<string, ReadonlyArray<OpenString>> = {
+  GDAE: STANDARD,
+  AEAE: [
+    string('low A', 57),
+    string('low E', 64),
+    string('A', 69),
+    string('E', 76),
+  ],
+  ADAE: [
+    string('low A', 57),
+    string('D', 62),
+    string('A', 69),
+    string('E', 76),
+  ],
+  GDAD: [
+    string('G', 55),
+    string('low D', 62),
+    string('A', 69),
+    string('high D', 74),
+  ],
+  'AEAC#': [
+    string('low A', 57),
+    string('E', 64),
+    string('A', 69),
+    string('C#', 73),
+  ],
+  DDAD: [
+    string('low D', 50),
+    string('middle D', 62),
+    string('A', 69),
+    string('high D', 74),
+  ],
+};
+
+/**
+ * The strings of a tuning written like "AEAE (cross A)". Standard when nobody has said.
+ * Null for one we don't know: better no finger than a wrong one.
+ */
+export function stringsFor(tuning?: string): ReadonlyArray<OpenString> | null {
+  const name = tuning?.trim().split(/[\s(]/)[0].toUpperCase();
+  return name ? TUNINGS[name] ?? null : STANDARD;
+}
 
 const FINGER_FOR_SEMITONES: ReadonlyArray<
   [0 | 1 | 2 | 3 | 4, '' | 'low' | 'high']
@@ -37,9 +94,14 @@ const FINGER_FOR_SEMITONES: ReadonlyArray<
 
 const ORDINAL = ['open', '1st', '2nd', '3rd', '4th'];
 
-export function violinFingering(midi: number): Fingering | null {
-  for (const [string, open] of OPEN_STRINGS) {
-    const semitones = midi - open;
+export function violinFingering(
+  midi: number,
+  strings: ReadonlyArray<OpenString> = STANDARD
+): Fingering | null {
+  // highest string first, so the lowest finger number wins
+  for (let place = strings.length - 1; place >= 0; place--) {
+    const { name, pitch } = strings[place];
+    const semitones = midi - pitch;
     if (semitones >= 0 && semitones <= 7) {
       const [finger, variant] = FINGER_FOR_SEMITONES[semitones];
       const where =
@@ -47,22 +109,26 @@ export function violinFingering(midi: number): Fingering | null {
           ? 'open'
           : `${ORDINAL[finger]} finger${variant ? ` (${variant})` : ''}`;
       return {
-        string,
+        string: name,
+        place,
         finger,
         semitones,
         variant,
-        label: `${string} string, ${where}`,
+        label: `${name} string, ${where}`,
       };
     }
   }
-  if (midi > 76 + 7) {
-    // Above first position on the E string: report it rather than guess a shift.
+  const place = strings.length - 1;
+  const top = strings[place];
+  if (midi > top.pitch + 7) {
+    // Above first position on the top string: report it rather than guess a shift.
     return {
-      string: 'E',
+      string: top.name,
+      place,
       finger: 4,
-      semitones: midi - 76,
+      semitones: midi - top.pitch,
       variant: '',
-      label: 'E string, above first position',
+      label: `${top.name} string, above first position`,
     };
   }
   return null;
