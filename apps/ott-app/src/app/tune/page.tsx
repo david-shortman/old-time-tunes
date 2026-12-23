@@ -163,8 +163,7 @@ function TuneView() {
   return (
     <main className={styles.page}>
       <nav className={styles.crumbs}>
-        <Link href="/">Library</Link> <span aria-hidden>›</span>{' '}
-        <span>{tune.title}</span>
+        <Link href="/">All tunes</Link>
       </nav>
 
       <header className={styles.header}>

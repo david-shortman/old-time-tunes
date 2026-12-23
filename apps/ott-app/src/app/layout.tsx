@@ -1,5 +1,5 @@
 import { Besley, Libre_Franklin } from 'next/font/google';
-import Link from 'next/link';
+import { SiteNav } from './site-nav';
 import './global.css';
 
 const head = Besley({
@@ -23,18 +23,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${head.variable} ${text.variable}`}>
       <body>
-        <header className="site-header">
-          <Link href="/" className="brand">
-            Old Time Tunes
-          </Link>
-          <nav aria-label="main">
-            <Link href="/">Library</Link>
-            <Link href="/new">Add a file</Link>
-            <Link href="/record" className="nav-cta">
-              Record
-            </Link>
-          </nav>
-        </header>
+        <SiteNav />
         {children}
       </body>
     </html>

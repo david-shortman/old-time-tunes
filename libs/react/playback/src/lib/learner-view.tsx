@@ -222,12 +222,14 @@ export function LearnerView({
 
   const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
   const easeOut = (v: number) => 1 - Math.pow(1 - v, 2.2);
-  const HALF_W = 110; // half of a card's unscaled width
+  const narrow = laneW < 480; // a phone, or a zoomed-in page
+  const HALF_W = narrow ? 62 : 110; // half of a card's unscaled width
   const CONTACT_U = 0.6; // share of the wind-up spent travelling; the rest is pressing
   const MAX_SHIFT = 12; // how far the primary gives under pressure before it lets go
   const center = laneW / 2;
-  const R = laneW * 0.38; // where the next card rests
-  const L = laneW * 0.36; // where a finished card ends up
+  // rest outside the contact point even when the lane is small; the edge may crop a waiting card
+  const R = Math.max(laneW * 0.38, HALF_W * 1.88 + 8); // where the next card rests
+  const L = Math.max(laneW * 0.36, HALF_W * 1.6); // where a finished card ends up
 
   /** geometry of the pair at wind-up progress u: primary shift, scales and the contact point */
   const pairAt = (uu: number) => {
@@ -264,7 +266,10 @@ export function LearnerView({
   const since = current ? t - tc : 0;
   const handoff = clamp01(since / 0.3);
   const atRelease = pairAt(1);
-  const curX = center + (atRelease.contactX - center) * (1 - easeOut(handoff));
+  // the first note has nothing to push out: it waits in the centre and just grows into place
+  const curX = prev
+    ? center + (atRelease.contactX - center) * (1 - easeOut(handoff))
+    : center;
   const curScale = atRelease.sNext + (1 - atRelease.sNext) * easeOut(handoff);
   const shove = easeOut(clamp01(since / 0.4));
   const prevX = center - atRelease.shift - (L - atRelease.shift) * shove;
@@ -292,8 +297,10 @@ export function LearnerView({
       1,
       3
     ),
-    next: place(nextX, pair.nextScaleX, pair.nextScaleY, 0.6 + 0.4 * travel, 2),
-    onDeck: place(center + R * 1.65, 0.5, 0.5, 0.4, 1),
+    next: current
+      ? place(nextX, pair.nextScaleX, pair.nextScaleY, 0.6 + 0.4 * travel, 2)
+      : place(center, atRelease.sNext, atRelease.sNext, 0.6 + 0.4 * travel, 2),
+    onDeck: place(center + R * (current ? 1.65 : 1), 0.5, 0.5, 0.4, 1),
   };
 
   const seekFromEvent = (e: React.MouseEvent) => {
@@ -320,7 +327,7 @@ export function LearnerView({
       </div>
 
       <div
-        className={styles.conveyor}
+        className={`${styles.conveyor} ${narrow ? styles.conveyorNarrow : ''}`}
         ref={laneRef}
         data-time={currentTime.toFixed(3)}
         data-virtual={t.toFixed(3)}

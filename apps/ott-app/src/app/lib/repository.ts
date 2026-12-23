@@ -37,10 +37,12 @@ export const spokenTime = (iso: string, now = new Date()) => {
       : days < 7
       ? d.toLocaleDateString(undefined, { weekday: 'long' })
       : d.toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
-  return `${day}, ${d.toLocaleTimeString(undefined, {
+  const time = d.toLocaleTimeString(undefined, {
     hour: 'numeric',
     minute: '2-digit',
-  })}`;
+  });
+  // "This morning" already says AM
+  return `${day}, ${days === 0 ? time.replace(/\s?[AP]M$/i, '') : time}`;
 };
 
 export const formatDuration = (s: number) =>

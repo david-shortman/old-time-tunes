@@ -22,3 +22,4 @@ body:has(.page) { background: var(--listen); }
 .learnerNotes h2 { margin: 0 0 4px; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.04em; color: #7a4b00; }
 .learnerNotes p { margin: 0; white-space: pre-wrap; }
 .error { color: var(--rec-text); margin: 0; }
+@media (max-width: 40rem) { .saveState { flex-basis: 100%; } }

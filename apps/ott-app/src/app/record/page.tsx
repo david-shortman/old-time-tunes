@@ -152,7 +152,7 @@ function Recorder() {
 
   if (rec.status === 'recording')
     return (
-      <main className={`${styles.screen} ${styles.stage}`}>
+      <main data-full className={`${styles.screen} ${styles.stage}`}>
         <p className={styles.live}>
           <span className={styles.dot} aria-hidden />
           Recording
@@ -203,7 +203,7 @@ function Recorder() {
           setKept(null);
           setCutShort(false);
           if (openId) router.push('/');
-          else setMessage('Saved. It’s in your library under To name.');
+          else setMessage('Saved. It’s waiting under Tunes.');
         }}
         named={(id) => router.push(`/tune?id=${id}`)}
       />
@@ -212,7 +212,7 @@ function Recorder() {
   const busy = rec.status !== 'idle';
   const waiting = tunes.filter((t) => t.status === 'toName').length;
   return (
-    <main className={styles.screen}>
+    <main className={`${styles.screen} ${styles.ready}`}>
       <h1>Ready when you are</h1>
       <fieldset className={styles.tunings}>
         <legend>How are you tuned?</legend>
@@ -246,8 +246,8 @@ function Recorder() {
         >
           {rec.status === 'saving' ? 'Saving' : 'Record'}
         </button>
-        <Link href="/">
-          {waiting ? `To name: ${waiting}` : 'Back to the library'}
+        <Link href={waiting ? '/' : '/new'}>
+          {waiting ? `To name: ${waiting}` : 'Bring in a Voice Memo'}
         </Link>
       </div>
     </main>
@@ -311,7 +311,7 @@ function Kept({
     .slice(0, 4);
 
   return (
-    <main className={styles.screen}>
+    <main data-full className={styles.screen}>
       <header className={styles.keptHead}>
         <h1>
           {silent ? 'No sound' : cutShort ? 'It stopped early' : 'Got it'}

@@ -1,7 +1,7 @@
 # Katie's recording loop
 
-Status, 2026-12-23: phone flow approved by David. Step 1 (recording) is built at `/record` and not yet
-tried with a real microphone on a real iPhone. The rest is a clickable prototype (private, sample data,
+Status, 2026-12-23: phone flow approved by David. Step 1 (recording) is built at `/record` and works on
+David's iPhone, through a screen lock too. The rest is a clickable prototype (private, sample data,
 no real sound): https://claude.ai/artifact/7psTie3dgaijQKTNcaevK7
 
 **Sharing (decided 2026-12-23):** Katie uses exactly what any other user will. Recordings start private,
@@ -64,6 +64,8 @@ These are our guesses about how Katie works. Watch her do it before trusting the
 11. **Red is only for recording, yellow is our guess.** Everything else is ink.
 12. **Every tap can be taken back.** Undo after saving, Change beside an answer. No "are you sure?".
 
+13. **Everything holds up zoomed in.** People zoom. Check every page at 322 by 560, which is a phone at 125%.
+
 Transcribing, choosing an engine and the shortest-note setting leave this flow entirely. Transcription
 runs by itself after a recording is saved. The note editor stays, behind "Tidy the notes", on the
 computer.
@@ -72,7 +74,7 @@ computer.
 
 | Limit | What we do |
 |---|---|
-| Recording may stop if the screen locks or she switches apps [6] | Keep the screen awake, save in pieces every two seconds, keep what was captured, and say plainly when it stopped. A test tone kept recording through a lock in the iOS 27.3 simulator; a real microphone is untested |
+| Recording may stop if the screen locks or she switches apps [6] | Keep the screen awake, save in pieces every two seconds, keep what was captured, and say plainly when it stopped. **Tested on David's iPhone, 2026-12-23: a take kept recording through a screen lock.** Switching apps is still untested |
 | Voice Memos can't share straight into a web app [7] | Share, Save to Files, then pick it. Two extra steps |
 | The microphone can be on and send nothing (seen in the iOS 27.3 simulator) | After three seconds of pure silence, say so on the recording screen. Never save an empty take |
 | Phone mics are tuned for speech | Turn off echo, noise and volume processing, then check what the phone applied. Needs a real iPhone and a real fiddle |

@@ -28,7 +28,7 @@ body:has(.screen) { background: var(--ground); } /* Safari paints this behind it
 .messages { min-height: 1.5em; }
 .problem { color: var(--rec-text); font-weight: 600; }
 .center { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; font-size: 1.2rem; text-align: center; }
-.record { width: 196px; height: 196px; flex: none; border: 8px solid var(--card); border-radius: 50%; box-shadow: 0 0 0 3px var(--rec); background: var(--rec); color: var(--on-dark); font-size: 1.8rem; font-weight: 800; font-family: var(--head); }
+.record { width: clamp(132px, 26vh, 196px); height: clamp(132px, 26vh, 196px); flex: none; border: 8px solid var(--card); border-radius: 50%; box-shadow: 0 0 0 3px var(--rec); background: var(--rec); color: var(--on-dark); font-size: 1.8rem; font-weight: 800; font-family: var(--head); }
 .record:disabled { opacity: 0.6; }
 
 .stage { background: var(--stage); color: var(--on-dark); padding-bottom: max(16px, env(safe-area-inset-bottom)); }
@@ -56,3 +56,14 @@ body:has(.screen) { background: var(--ground); } /* Safari paints this behind it
 .choices button { min-height: 60px; border-radius: 14px; font-size: 1.1rem; font-weight: 700; }
 .outline { border: 2px solid var(--rec); background: var(--card); color: var(--rec-text); }
 .solid { border: 0; background: var(--ink); color: var(--on-dark); }
+
+/* leave room for the bottom bar */
+@media (max-width: 40rem) {
+  .ready { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+/* short screens, which is what a zoomed-in phone is */
+@media (max-height: 40rem) {
+  .screen { gap: 10px; }
+  .center { gap: 10px; }
+  .messages:empty { display: none; }
+}

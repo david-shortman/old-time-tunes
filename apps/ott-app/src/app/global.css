@@ -31,3 +31,22 @@ button { font: inherit; }
 .site-header nav a:hover { text-decoration: underline; }
 .nav-cta { background: var(--rec); color: var(--on-dark) !important; border-radius: 999px; padding: 7px 14px; }
 .nav-cta:hover { text-decoration: none !important; filter: brightness(1.1); }
+.brand { white-space: nowrap; }
+.top-nav { white-space: nowrap; }
+.tab-bar { display: none; }
+
+/* Zooming in Safari narrows the page, so a zoomed-in tablet lands here too. */
+@media (max-width: 40rem) {
+  .top-nav { display: none !important; }
+  body { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .tab-bar {
+    position: fixed; z-index: 20; left: 14px; right: 14px; bottom: calc(12px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+  }
+  .tab-bar a { min-height: 56px; display: grid; place-items: center; border-radius: 15px; color: var(--ink); font-weight: 700; text-decoration: none; }
+  .tab-record[aria-current] { background: #f6d9cd; }
+  .tab-tunes[aria-current] { background: var(--listen); }
+  /* recording, and naming what was just recorded, get the whole screen */
+  body:has([data-full]) .tab-bar { display: none; }
+}

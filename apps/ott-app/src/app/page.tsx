@@ -99,7 +99,7 @@ export default function Library() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Library</h1>
+        <h1>Tunes</h1>
         <p>
           Find a tune, hear it, and follow the notes and fingerings as it plays.
           Slow it down or loop a phrase to break it down.

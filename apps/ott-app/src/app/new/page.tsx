@@ -236,9 +236,9 @@ export default function NewRecording() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
-        <h1>Old Time Tunes</h1>
+        <h1>Add a file</h1>
         <p>
-          Upload a solo fiddle recording. See every note, where it sits on the
+          Pick a solo fiddle recording. See every note, where it sits on the
           fingerboard, and how the transcription compares to what you played.
         </p>
       </header>

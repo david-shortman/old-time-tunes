@@ -174,3 +174,9 @@
 .cardBoardBig svg { width: 120px; height: 165px; }
 .conveyor .nowIdle { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 @media (max-width: 640px) { .conveyor { height: 300px; } .cardNote { font-size: 3.2rem; } .cardCurrent .cardNote { font-size: 4rem; } }
+.conveyorNarrow .laneHint { display: none; }
+.conveyorNarrow .card { width: 124px; }
+.conveyorNarrow .cardFingering { font-size: 1rem; line-height: 1.2; }
+.conveyorNarrow .card:not(.cardCurrent) .cardFingering { visibility: hidden; }
+.conveyorNarrow .cardBoardBig svg { width: 100px; height: 138px; }
+@media (max-width: 640px) { .root { padding: 12px; } }
