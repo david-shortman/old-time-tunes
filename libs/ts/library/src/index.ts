@@ -15,3 +15,12 @@ export {
 } from './lib/indexeddb-repository';
 export { searchTunes, scoreTune } from './lib/search';
 export type { LibraryFilter } from './lib/search';
+export {
+  groupTunes,
+  keyLetter,
+  keyTabs,
+  lastTime,
+  sameTune,
+  suggestNames,
+} from './lib/tunes';
+export type { NameChoice, Tune } from './lib/tunes';

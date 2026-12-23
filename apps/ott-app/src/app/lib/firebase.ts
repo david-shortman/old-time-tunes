@@ -1,6 +1,12 @@
 'use client';
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth';
+import {
+  browserLocalPersistence,
+  connectAuthEmulator,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from 'firebase/auth';
 import {
   connectFirestoreEmulator,
   initializeFirestore,
@@ -41,7 +47,10 @@ export function getFirebase() {
   if (!firebaseConfigured || typeof window === 'undefined') return null;
   if (services) return services;
   const app = getApps()[0] ?? initializeApp(firebaseConfig);
-  const auth = getAuth(app);
+  // getAuth would fetch Google's popup scripts on every page, on every phone. Only /account needs them.
+  const auth = initializeAuth(app, {
+    persistence: [indexedDBLocalPersistence, browserLocalPersistence],
+  });
   // no Firestore cache: this device's library is the copy that works offline (see libs/ts/library sync.ts)
   const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
   const storage = getStorage(app);

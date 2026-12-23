@@ -2,15 +2,20 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AccountLink } from './lib/account';
+import { useLibrary, waiting } from './lib/use-library';
 
 const PLACES = [
-  { href: '/record', label: 'Record', at: ['/record'] },
-  { href: '/', label: 'Tunes', at: ['/', '/tune'] },
+  { href: '/record', label: 'Record', at: ['/record'], tab: 'tab-record' },
+  { href: '/name', label: 'To name', at: ['/name'], tab: 'tab-name' },
+  { href: '/', label: 'Tunes', at: ['/', '/tune'], tab: 'tab-tunes' },
 ];
 
 /** Phones: a bar at the bottom, in thumb reach. Wider: the same places along the top. */
 export function SiteNav() {
   const path = usePathname();
+  const { recordings } = useLibrary();
+  const count = waiting(recordings ?? []).length;
+  const toName = count ? `To name: ${count}` : 'To name';
   return (
     <>
       <header className="site-header">
@@ -19,6 +24,7 @@ export function SiteNav() {
         </Link>
         <nav aria-label="main" className="top-nav">
           <Link href="/">Tunes</Link>
+          <Link href="/name">{toName}</Link>
           <Link href="/new">Add a file</Link>
           <Link href="/record" className="nav-cta">
             Record
@@ -31,10 +37,10 @@ export function SiteNav() {
           <Link
             key={p.href}
             href={p.href}
-            className={p.href === '/record' ? 'tab-record' : 'tab-tunes'}
+            className={p.tab}
             aria-current={p.at.includes(path) ? 'page' : undefined}
           >
-            {p.label}
+            {p.href === '/name' ? toName : p.label}
           </Link>
         ))}
       </nav>

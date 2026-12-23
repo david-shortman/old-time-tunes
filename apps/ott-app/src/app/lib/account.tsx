@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import {
   createContext,
   useCallback,
@@ -17,6 +16,9 @@ const EMAIL_KEY = 'ott-signin-email';
 /** Firebase is only worth loading for a build that has a project to talk to. */
 export const accountsOn = Boolean(process.env.NEXT_PUBLIC_FIREBASE_API_KEY);
 
+/** Off until Google sign-in is switched on for the Firebase project. */
+export const googleOn = process.env.NEXT_PUBLIC_GOOGLE_SIGN_IN === '1';
+
 type Account = {
   /** undefined while we find out */
   user: User | null | undefined;
@@ -26,6 +28,7 @@ type Account = {
   sentTo: () => string | null;
   isLink: () => Promise<boolean>;
   finish: (email: string) => Promise<void>;
+  withGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 };
 const Context = createContext<Account | null>(null);
@@ -124,6 +127,13 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     window.localStorage.removeItem(EMAIL_KEY);
   }, []);
 
+  const withGoogle = useCallback(async () => {
+    const { sdk, auth } = await loadAuth();
+    const google = new sdk.GoogleAuthProvider();
+    google.setCustomParameters({ prompt: 'select_account' });
+    await sdk.signInWithPopup(auth, google, sdk.browserPopupRedirectResolver);
+  }, []);
+
   const isLink = useCallback(async () => {
     if (!accountsOn || !window.location.search.includes('oobCode'))
       return false;
@@ -154,10 +164,11 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       sendLink,
       finish,
       isLink,
+      withGoogle,
       signOut,
       sentTo: () => window.localStorage.getItem(EMAIL_KEY),
     }),
-    [user, sync, sendLink, finish, isLink, signOut]
+    [user, sync, sendLink, finish, isLink, withGoogle, signOut]
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -166,9 +177,11 @@ export function AccountLink() {
   const { user } = useAccount();
   if (!accountsOn || user === undefined) return null;
   return (
-    <Link href="/account" className="account-link">
+    // a full page load, not a Link: /account is served with headers that let Google's window talk back
+    // eslint-disable-next-line @next/next/no-html-link-for-pages
+    <a href="/account" className="account-link">
       {user ? 'Account' : 'Sign in'}
-    </Link>
+    </a>
   );
 }
 
@@ -183,7 +196,8 @@ export function WhereItLives({ className }: { className?: string }) {
       ) : accountsOn ? (
         <>
           These are only on this device.{' '}
-          <Link href="/account">Sign in to keep them safe</Link>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/account">Sign in to keep them safe</a>
         </>
       ) : (
         'These are only on this device.'

@@ -2,13 +2,18 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { FIDDLE_TUNINGS, type TuneSummary } from '@ot-tunes/library';
+import {
+  FIDDLE_TUNINGS,
+  suggestNames,
+  type TuneSummary,
+} from '@ot-tunes/library';
 import {
   formatDuration,
   getDrafts,
   getRepository,
   spokenTime,
 } from '../lib/repository';
+import { Player } from '../lib/player';
 import { CHUNK_MS, draftLock, useRecorder, type Take } from './use-recorder';
 import styles from './record.module.css';
 
@@ -28,7 +33,7 @@ function Recorder() {
   const repo = getRepository();
   const drafts = getDrafts();
   const router = useRouter();
-  const openId = useSearchParams().get('id');
+  const named = useSearchParams().get('named');
   const [tuning, setTuning] = useState<string>(FIDDLE_TUNINGS[0]);
   const [tunes, setTunes] = useState<TuneSummary[]>([]);
   const [kept, setKept] = useState<TuneSummary | null>(null);
@@ -128,25 +133,12 @@ function Recorder() {
     rescue().catch((e: Error) => setMessage(e.message));
   }, [drafts, keep, reload, repo]);
 
-  // Coming back to name one later
-  useEffect(() => {
-    if (!openId) {
-      setKept(null);
-      return;
-    }
-    repo
-      .get(openId)
-      .then((t) => (t ? setKept(t) : setMessage('That recording is gone.')))
-      .catch((e: Error) => setMessage(e.message));
-  }, [openId, repo]);
-
   const again = () => {
     if (rec.justEnded()) return;
     setKept(null);
     setSilent(false);
     setCutShort(false);
     setMessage(null);
-    if (openId) router.replace('/record');
     void rec.start(tuning);
   };
 
@@ -202,15 +194,13 @@ function Recorder() {
           setSilent(false);
           setKept(null);
           setCutShort(false);
-          if (openId) router.push('/');
-          else setMessage('Saved. It’s waiting under Tunes.');
+          setMessage('Saved. It’s waiting under To name.');
         }}
-        named={(id) => router.push(`/tune?id=${id}`)}
+        named={(id) => router.push(`/name?id=${id}`)}
       />
     );
 
   const busy = rec.status !== 'idle';
-  const waiting = tunes.filter((t) => t.status === 'toName').length;
   return (
     <main className={`${styles.screen} ${styles.ready}`}>
       <h1>Ready when you are</h1>
@@ -232,7 +222,9 @@ function Recorder() {
       </fieldset>
       <div role="status" className={styles.messages}>
         {rec.error && <p className={styles.problem}>{rec.error}</p>}
-        {message && !rec.error && <p>{message}</p>}
+        {!rec.error && (message || named) && (
+          <p>{message ?? `${named} is in your tunes.`}</p>
+        )}
       </div>
       <div className={styles.center}>
         <p>Say its name, then play.</p>
@@ -246,9 +238,7 @@ function Recorder() {
         >
           {rec.status === 'saving' ? 'Saving' : 'Record'}
         </button>
-        <Link href={waiting ? '/' : '/new'}>
-          {waiting ? `To name: ${waiting}` : 'Bring in a Voice Memo'}
-        </Link>
+        <Link href="/new">Bring in a Voice Memo</Link>
       </div>
     </main>
   );
@@ -274,26 +264,8 @@ function Kept({
   named,
 }: KeptProps) {
   const repo = getRepository();
-  const [url, setUrl] = useState<string | null>(null);
   const [name, setName] = useState(take.title);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let made: string | null = null;
-    let gone = false;
-    repo
-      .getAudio(take.id)
-      .then((b) => {
-        if (!b || gone) return;
-        made = URL.createObjectURL(b);
-        setUrl(made);
-      })
-      .catch((e: Error) => setError(e.message));
-    return () => {
-      gone = true;
-      if (made) URL.revokeObjectURL(made);
-    };
-  }, [repo, take.id]);
 
   const save = async (title: string) => {
     if (!title.trim()) return;
@@ -305,10 +277,8 @@ function Kept({
     }
   };
 
-  const q = name.trim().toLowerCase();
-  const matches = [...new Set(others.map((t) => t.title).filter(Boolean))]
-    .filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q)
-    .slice(0, 4);
+  const q = name.trim();
+  const matches = suggestNames(others, name).filter((m) => m.title !== q);
 
   return (
     <main data-full className={styles.screen}>
@@ -332,8 +302,7 @@ function Kept({
           The phone took the microphone away. Everything up to then is saved.
         </p>
       )}
-      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      {url && <audio controls src={url} className={styles.player} />}
+      <Player id={take.id} className={styles.player} />
       <form
         className={styles.naming}
         onSubmit={(e) => {
@@ -356,9 +325,9 @@ function Kept({
         {matches.length > 0 && (
           <ul>
             {matches.map((m) => (
-              <li key={m}>
-                <button type="button" onClick={() => void save(m)}>
-                  {m}
+              <li key={m.title}>
+                <button type="button" onClick={() => void save(m.title)}>
+                  {m.title}
                 </button>
               </li>
             ))}

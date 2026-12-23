@@ -115,7 +115,8 @@ the most common natural dyes in American quilts and coverlets [9]. The rules:
 1. **Record on the phone.** Record, stop, saved, play back, another take. Test on a real iPhone.
 2. **Sign-in and sync.** Built 2026-12-23, see `docs/firebase-plan.md`. Without it, a phone recording never reaches the computer, and the only copy
    is in one browser.
-3. **To name** on the phone, and the key view of tunes.
+3. **To name** on the phone, and the key view of tunes. Built 2026-12-23. The key guess is "same as last time" for
+   now; "what we heard" waits for transcription to run by itself.
 4. **The pile on the computer,** with keyboard and several-at-once.
 5. **Shaping:** lists, hear-first, public or not.
 

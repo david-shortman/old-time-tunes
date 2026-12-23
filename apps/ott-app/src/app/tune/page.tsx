@@ -3,15 +3,21 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { OTTNote } from '@ot-tunes/notes';
-import type { TuneRecord } from '@ot-tunes/library';
+import { sameTune, type TuneRecord } from '@ot-tunes/library';
 import { ALL_KEYS, OttReactPlayback } from '@old-time-tunes/ott-react-playback';
-import { formatDuration, getRepository, relativeDate } from '../lib/repository';
+import {
+  formatDuration,
+  getRepository,
+  relativeDate,
+  spokenTime,
+} from '../lib/repository';
 import {
   TuneForm,
   emptyDetails,
   splitList,
   type TuneDetails,
 } from '../tune-form';
+import { useLibrary } from '../lib/use-library';
 import styles from './tune.module.css';
 
 type SaveState = 'saved' | 'saving' | 'dirty' | 'error';
@@ -36,6 +42,7 @@ function TuneView() {
   const router = useRouter();
   const repo = getRepository();
   const [tune, setTune] = useState<TuneRecord | null | undefined>(undefined);
+  const { recordings } = useLibrary();
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState<TuneDetails>(emptyDetails());
@@ -160,6 +167,10 @@ function TuneView() {
       </main>
     );
 
+  const others = (recordings ?? []).filter(
+    (r) => r.id !== id && r.title && sameTune(r.title, tune.title)
+  );
+
   return (
     <main className={styles.page}>
       <nav className={styles.crumbs}>
@@ -273,6 +284,33 @@ function TuneView() {
         />
       ) : (
         <p className={styles.muted}>Loading audio…</p>
+      )}
+      {others.length > 0 && (
+        <section className={styles.others}>
+          <h2>Other recordings of this tune</h2>
+          <ul>
+            {others.map((r) => (
+              <li key={r.id}>
+                <Link href={`/tune?id=${r.id}`}>
+                  <span>
+                    {spokenTime(r.recordedAt ?? r.createdAt)}
+                    <small>
+                      {[
+                        r.key,
+                        r.tuning,
+                        r.performer,
+                        r.source && `From: ${r.source}`,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                    </small>
+                  </span>
+                  <span>{formatDuration(r.durationSeconds)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </main>
   );

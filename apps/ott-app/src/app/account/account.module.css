@@ -12,3 +12,5 @@
 .email { font-weight: 700; overflow-wrap: anywhere; }
 .quiet { color: var(--mute); font-size: 1rem; }
 .problem { color: var(--rec-text); font-weight: 600; }
+.google { width: 100%; display: flex; justify-content: center; align-items: center; gap: 12px; border: 2px solid var(--ink); background: var(--card); color: var(--ink); }
+.or { justify-self: center; color: var(--mute); }
