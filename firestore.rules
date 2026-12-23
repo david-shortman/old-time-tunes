@@ -1,6 +1,37 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Each person has 10 numbered places, 0 to 9. A recording has to hold one, and its audio file is named
+    // after it, so nobody can store more than 10 recordings of 25 MB whatever their app does.
+    // Keep 10 in step with storage.rules and MAX_RECORDINGS in libs/ts/library.
+    match /users/{owner}/places/{n} {
+      function mine() { return request.auth != null && request.auth.uid == owner; }
+      function real() { return n.matches('^[0-9]$'); }
+      function at(id) { return /databases/$(database)/documents/recordings/$(id); }
+      function taking() {
+        return request.resource.data.keys().hasOnly(['recording'])
+          && request.resource.data.recording is string
+          && getAfter(at(request.resource.data.recording)).data.ownerUid == owner
+          && getAfter(at(request.resource.data.recording)).data.place == int(n);
+      }
+      allow read: if mine();
+      allow create: if mine() && real() && taking();
+      // free again once the recording that held it is gone
+      allow update: if mine() && real() && taking() && !exists(at(resource.data.recording));
+      allow delete: if mine() && !existsAfter(at(resource.data.recording));
+    }
+
+    // Something wrong with a public recording. Read in the Firebase console; nobody can read them from the app.
+    match /reports/{report} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['recording', 'by', 'reason', 'at'])
+        && request.resource.data.by == request.auth.uid
+        && report == request.resource.data.recording + '_' + request.auth.uid
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 500
+        && request.resource.data.at == request.time
+        && get(/databases/$(database)/documents/recordings/$(request.resource.data.recording)).data.visibility == 'public';
+    }
+
     // A recording belongs to whoever made it. Private until they make it public. No sharing in between.
     match /recordings/{id} {
       function uid() { return request.auth.uid; }
@@ -13,9 +44,11 @@ service cloud.firestore {
       function valid(d) {
         return d.keys().hasOnly(['id', 'ownerUid', 'visibility', 'title', 'status', 'recordedAt', 'aka',
               'instrument', 'key', 'tuning', 'performer', 'source', 'tags', 'notes', 'durationSeconds',
-              'noteCount', 'audio', 'grid', 'createdAt', 'updatedAt'])
+              'noteCount', 'audio', 'grid', 'createdAt', 'updatedAt', 'place', 'hasAudio'])
           && d.id == id
           && d.visibility in ['private', 'public']
+          && (d.visibility == 'private' || d.title.size() > 0)
+          && d.hasAudio is bool
           && text(d.title, 200)
           && optText(d, 'status', 10)
           && optText(d, 'recordedAt', 40)
@@ -34,9 +67,17 @@ service cloud.firestore {
           && text(d.createdAt, 40) && text(d.updatedAt, 40);
       }
 
-      allow read: if resource.data.visibility == 'public' || owns(resource.data);
-      allow create: if owns(request.resource.data) && valid(request.resource.data);
-      allow update: if owns(resource.data) && owns(request.resource.data) && valid(request.resource.data);
+      function holdsPlace(d) {
+        return d.place is int && d.place >= 0 && d.place < 10
+          && getAfter(/databases/$(database)/documents/users/$(uid())/places/$(string(d.place))).data.recording == id;
+      }
+
+      // syncing has to be able to ask "is this one there?" and hear no
+      allow get: if (resource == null && signedIn()) || resource.data.visibility == 'public' || owns(resource.data);
+      allow list: if resource.data.visibility == 'public' || owns(resource.data);
+      allow create: if owns(request.resource.data) && valid(request.resource.data) && holdsPlace(request.resource.data);
+      allow update: if owns(resource.data) && owns(request.resource.data) && valid(request.resource.data)
+        && request.resource.data.place == resource.data.place;
       allow delete: if owns(resource.data);
 
       // The notes, kept apart so lists stay small. Written in the same batch as the recording itself.

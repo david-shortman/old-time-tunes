@@ -1,5 +1,7 @@
 export * from './lib/types';
 export type {
+  AccountFacts,
+  Deletion,
   DraftStore,
   RemoteLibrary,
   RemoteNotes,

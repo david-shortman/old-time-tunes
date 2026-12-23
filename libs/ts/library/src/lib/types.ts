@@ -59,8 +59,13 @@ export type TuneRecord = {
   visibility?: 'private' | 'public';
   /** has changes the account doesn't have yet. Local bookkeeping, never uploaded. */
   dirty?: boolean;
-  /** the account has the audio. Local bookkeeping, never uploaded. */
+  /** the account has the audio. Local bookkeeping; the account's own word for it is `hasAudio`. */
   audioUploaded?: boolean;
+  hasAudio?: boolean;
+  /** which of the owner's numbered places this holds in the account. See firestore.rules. */
+  place?: number;
+  /** what the audio file is set to in the account. Local bookkeeping, never uploaded. */
+  audioVisibility?: 'private' | 'public';
 };
 
 /** What a list view needs; the transcription itself is loaded on demand. */
@@ -79,6 +84,9 @@ export type NewTune = Omit<
   | 'ownerUid'
   | 'dirty'
   | 'audioUploaded'
+  | 'hasAudio'
+  | 'place'
+  | 'audioVisibility'
 > & { audio: Blob; fileName: string };
 
 /** Audio saved piece by piece while recording, so a crash or a dead battery costs seconds, not the take. */
@@ -88,3 +96,19 @@ export type RecordingDraft = {
   mimeType: string;
   tuning?: string;
 };
+
+/** What one account can hold. The security rules enforce it; keep them in step. */
+export const MAX_RECORDINGS = 10;
+export const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
+
+/** The account can't take this one, and trying again won't change that. */
+export class LimitError extends Error {
+  constructor(readonly kind: 'full' | 'too-big') {
+    super(
+      kind === 'full'
+        ? `This account already has ${MAX_RECORDINGS} recordings.`
+        : 'This recording is over 25 MB.'
+    );
+    this.name = 'LimitError';
+  }
+}

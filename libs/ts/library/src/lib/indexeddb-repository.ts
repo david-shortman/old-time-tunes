@@ -1,4 +1,5 @@
 import type {
+  AccountFacts,
   Deletion,
   DraftStore,
   SyncStore,
@@ -31,6 +32,10 @@ const newId = () =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
     : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** Now, but always after the last edit: syncing keeps the newest, and another device's clock may run fast. */
+const laterThan = (last: string) =>
+  new Date(Math.max(Date.now(), new Date(last).getTime() + 1)).toISOString();
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
@@ -191,7 +196,7 @@ export class IndexedDbTuneRepository implements TuneRepository, SyncStore {
       id,
       createdAt: current.createdAt,
       audio: current.audio,
-      updatedAt: new Date().toISOString(),
+      updatedAt: laterThan(current.updatedAt),
       dirty: true,
     };
     if (patch.transcription) next.noteCount = patch.transcription.length;
@@ -209,7 +214,11 @@ export class IndexedDbTuneRepository implements TuneRepository, SyncStore {
     tx.objectStore(AUDIO).delete(id);
     // remembered until the account has let go of it too, even if we are offline now
     if (record?.ownerUid)
-      tx.objectStore(DELETIONS).put({ id, ownerUid: record.ownerUid });
+      tx.objectStore(DELETIONS).put({
+        id,
+        ownerUid: record.ownerUid,
+        place: record.place,
+      });
     await done(tx);
     this.changed();
   }
@@ -228,7 +237,8 @@ export class IndexedDbTuneRepository implements TuneRepository, SyncStore {
     tx.objectStore(TUNES).put({
       ...record,
       dirty: false,
-      audioUploaded: true,
+      audioUploaded: record.hasAudio === true,
+      audioVisibility: record.visibility ?? 'private',
     });
     await done(tx);
     this.changed();
@@ -250,8 +260,8 @@ export class IndexedDbTuneRepository implements TuneRepository, SyncStore {
     );
   }
 
-  markAudioUploaded(id: string, uploaded: boolean): Promise<void> {
-    return this.touch(id, (r) => ({ ...r, audioUploaded: uploaded }));
+  note(id: string, facts: AccountFacts): Promise<void> {
+    return this.touch(id, (r) => ({ ...r, ...facts }));
   }
 
   async forget(ids: string[]): Promise<void> {

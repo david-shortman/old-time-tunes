@@ -28,3 +28,14 @@ body:has(.page) { background: var(--listen); }
 .others ul { list-style: none; margin: 0; padding: 0; background: var(--card); border-radius: 12px; overflow: hidden; }
 .others a { min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--hair); color: var(--ink); font-weight: 600; text-decoration: none; }
 .others small { display: block; font-weight: 400; font-size: 0.9rem; color: var(--mute); }
+.who { display: grid; gap: 10px; justify-items: start; background: var(--card); border-radius: 12px; padding: 16px; }
+.who h2 { margin: 0; font-size: 1.15rem; }
+.who p { margin: 0; }
+.who a, .page > p a { color: var(--ink); font-weight: 600; }
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 360px; }
+.pick button { min-height: 52px; border: 2px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+.pick button[aria-pressed='true'] { background: var(--play); border-color: var(--play); color: var(--on-dark); }
+.who .primary, .row .primary { min-height: 48px; }
+.quietButton { justify-self: start; min-height: 44px; border: 0; background: none; padding: 0; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font: inherit; }
+.panel textarea { width: 100%; font: inherit; border: 2px solid var(--ink); border-radius: 10px; padding: 10px 12px; background: var(--card); color: var(--ink); }
+.panel label { font-weight: 600; }

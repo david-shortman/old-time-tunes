@@ -18,6 +18,8 @@ import {
   type TuneDetails,
 } from '../tune-form';
 import { useLibrary } from '../lib/use-library';
+import { PublicTune } from './public-tune';
+import { WhoCanHear } from './who-can-hear';
 import styles from './tune.module.css';
 
 type SaveState = 'saved' | 'saving' | 'dirty' | 'error';
@@ -44,6 +46,7 @@ function TuneView() {
   const [tune, setTune] = useState<TuneRecord | null | undefined>(undefined);
   const { recordings } = useLibrary();
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [noSound, setNoSound] = useState(false);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState<TuneDetails>(emptyDetails());
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -57,8 +60,14 @@ function TuneView() {
 
   useEffect(() => {
     let url: string | null = null;
-    Promise.all([repo.get(id), repo.getAudio(id)])
-      .then(([rec, blob]) => {
+    repo
+      .get(id)
+      .then(async (rec) => {
+        // the recording is worth showing even when its sound can't be fetched
+        const blob = rec
+          ? await repo.getAudio(id).catch(() => undefined)
+          : undefined;
+        setNoSound(!blob);
         setTune(rec ?? null);
         if (rec) {
           setDetails(
@@ -159,13 +168,8 @@ function TuneView() {
         )}
       </main>
     );
-  if (tune === null)
-    return (
-      <main className={styles.page}>
-        <p>That tune isn&apos;t in this browser&apos;s library.</p>
-        <Link href="/">Back to the library</Link>
-      </main>
-    );
+  // not in this person's library: maybe it's somebody's public recording
+  if (tune === null) return <PublicTune id={id} />;
 
   const others = (recordings ?? []).filter(
     (r) => r.id !== id && r.title && sameTune(r.title, tune.title)
@@ -283,8 +287,19 @@ function TuneView() {
           onGridChange={(grid) => queueSave({ grid })}
         />
       ) : (
-        <p className={styles.muted}>Loading audio…</p>
+        <p className={styles.muted}>
+          {noSound
+            ? 'The sound isn’t on this device yet.'
+            : 'Loading the sound…'}
+        </p>
       )}
+      <WhoCanHear
+        tune={tune}
+        onChange={(next) =>
+          setTune((t) => (t ? { ...t, visibility: next.visibility } : t))
+        }
+      />
+
       {others.length > 0 && (
         <section className={styles.others}>
           <h2>Other recordings of this tune</h2>

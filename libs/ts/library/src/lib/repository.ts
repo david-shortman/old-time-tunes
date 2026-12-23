@@ -17,7 +17,10 @@ export interface TuneRepository {
   subscribe(onChange: () => void): () => void;
 }
 
-export type Deletion = { id: string; ownerUid: string };
+export type Deletion = { id: string; ownerUid: string; place?: number };
+export type AccountFacts = Partial<
+  Pick<TuneRecord, 'place' | 'audioUploaded' | 'audioVisibility'>
+>;
 
 /** The device's side of syncing. Nothing here counts as an edit. */
 export interface SyncStore {
@@ -28,7 +31,8 @@ export interface SyncStore {
   putFromAccount(record: TuneRecord): Promise<void>;
   /** no-op if it was edited again since `updatedAt` */
   markSynced(id: string, updatedAt: string): Promise<void>;
-  markAudioUploaded(id: string, uploaded: boolean): Promise<void>;
+  /** bookkeeping about the account's copy; never counts as an edit */
+  note(id: string, facts: AccountFacts): Promise<void>;
   /** take it off this device only */
   forget(ids: string[]): Promise<void>;
   /** give recordings made before signing in to this account; returns how many */
@@ -47,10 +51,18 @@ export interface RemoteLibrary {
   ): () => void;
   exists(id: string): Promise<boolean>;
   fetchNotes(id: string): Promise<RemoteNotes>;
-  save(record: TuneRecord): Promise<void>;
-  uploadAudio(uid: string, id: string, audio: Blob): Promise<void>;
-  downloadAudio(uid: string, id: string): Promise<Blob>;
-  remove(uid: string, id: string): Promise<void>;
+  /** Save the recording and its notes. The first time (`isNew`) it finds it a place, and the sound has to
+   *  follow. Throws LimitError when there is no place left. */
+  save(record: TuneRecord): Promise<{ place: number; isNew: boolean }>;
+  /** Send the audio, then tell the account it is there. Throws LimitError when it is too big. */
+  uploadAudio(record: TuneRecord, audio: Blob): Promise<void>;
+  /** open the audio file to everyone, or close it again */
+  setAudioVisibility(
+    record: TuneRecord,
+    visibility: 'private' | 'public'
+  ): Promise<void>;
+  downloadAudio(record: Pick<TuneRecord, 'ownerUid' | 'place'>): Promise<Blob>;
+  remove(deletion: Deletion): Promise<void>;
 }
 export type RemoteNotes = Pick<
   TuneRecord,

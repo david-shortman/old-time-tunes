@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import type { Auth, User } from 'firebase/auth';
-import { SyncEngine, type SyncStatus } from '@ot-tunes/library';
+import { MAX_RECORDINGS, SyncEngine, type SyncStatus } from '@ot-tunes/library';
 import { getStore, setOwner } from './repository';
 
 const EMAIL_KEY = 'ott-signin-email';
@@ -86,14 +86,9 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
     const start = async () => {
       setOwner(uid);
       await store.adopt(uid);
-      const [{ FirebaseLibrary }, { getFirebase }] = await Promise.all([
-        import('./firebase-remote'),
-        import('./firebase'),
-      ]);
-      const services = getFirebase();
-      if (gone || !services) return;
-      const remote = new FirebaseLibrary(services.db, services.storage);
-      store.fetchAudio = (r) => remote.downloadAudio(uid, r.id);
+      const remote = await openLibrary();
+      if (gone || !remote) return;
+      store.fetchAudio = (r) => remote.downloadAudio(r);
       engine.current = new SyncEngine(store, remote, uid, setSync);
       engine.current.start();
     };
@@ -210,9 +205,25 @@ export function describe(sync: SyncStatus | null): string {
   if (!sync) return 'Checking your account…';
   const n = sync.pending === 1 ? '1 recording' : `${sync.pending} recordings`;
   if (sync.state === 'working') return `Saving ${n} to your account…`;
+  if (sync.limit === 'full')
+    return `Your account is full at ${MAX_RECORDINGS} recordings. ${n} ${
+      sync.pending === 1 ? 'is' : 'are'
+    } only on this device.`;
+  if (sync.limit === 'too-big')
+    return `${n} too big for your account, over 25 MB. Kept on this device only.`;
   if (sync.state === 'waiting')
     return sync.pending
       ? `${n} still to save to your account. We’ll keep trying.`
       : 'Can’t reach your account right now. We’ll keep trying.';
   return 'Everything is saved to your account.';
+}
+
+/** The Firebase side for pages that show other people's public recordings. Needs no account. */
+export async function openLibrary() {
+  const [{ FirebaseLibrary }, { getFirebase }] = await Promise.all([
+    import('./firebase-remote'),
+    import('./firebase'),
+  ]);
+  const services = getFirebase();
+  return services && new FirebaseLibrary(services.db, services.storage);
 }

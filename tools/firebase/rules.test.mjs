@@ -13,6 +13,8 @@ import {
   getDoc,
   getDocs,
   query,
+  runTransaction,
+  serverTimestamp,
   setDoc,
   updateDoc,
   where,
@@ -21,6 +23,7 @@ import {
 import {
   deleteObject,
   getBytes,
+  listAll,
   ref,
   updateMetadata,
   uploadBytes,
@@ -55,6 +58,8 @@ const rec = (ownerUid, over = {}) => ({
   audio: { fileName: 'a.m4a', mimeType: 'audio/mp4', bytes: 3 },
   createdAt: '2026-12-23T00:00:00.000Z',
   updatedAt: '2026-12-23T00:00:00.000Z',
+  place: 0,
+  hasAudio: false,
   ...over,
 });
 const db = (uid) =>
@@ -67,11 +72,14 @@ const files = (uid) =>
     ? env.authenticatedContext(uid)
     : env.unauthenticatedContext()
   ).storage();
-const save = (uid, data = rec(uid)) => {
+/** The way the app saves: the recording, its notes and its place, all or nothing. */
+const save = (uid, data = rec(uid), { claim = true } = {}) => {
   const d = db(uid);
   const b = writeBatch(d);
-  b.set(doc(d, 'recordings/r1'), data);
-  b.set(doc(d, 'recordings/r1/body/current'), { json: '[]' });
+  b.set(doc(d, `recordings/${data.id}`), data);
+  b.set(doc(d, `recordings/${data.id}/body/current`), { json: '[]' });
+  if (claim)
+    b.set(doc(d, `users/${uid}/places/${data.place}`), { recording: data.id });
   return b.commit();
 };
 const put = (uid, path, meta = { contentType: 'audio/mp4' }) =>
@@ -93,7 +101,24 @@ test('an owner can save, read, list, change and delete', async () => {
   const b = writeBatch(d);
   b.delete(doc(d, 'recordings/r1/body/current'));
   b.delete(doc(d, 'recordings/r1'));
+  b.delete(doc(d, 'users/katie/places/0'));
   await assertSucceeds(b.commit());
+});
+
+test('asking after a recording that is not there gets a plain no', async () => {
+  const d = db('katie');
+  await assertSucceeds(getDoc(doc(d, 'recordings/nope')));
+  await assertSucceeds(getDoc(doc(d, 'users/katie/places/0')));
+  // the way the app saves: look first, then write, in one transaction
+  await assertSucceeds(
+    runTransaction(d, async (tx) => {
+      await tx.get(doc(d, 'recordings/r1'));
+      await tx.get(doc(d, 'users/katie/places/0'));
+      tx.set(doc(d, 'recordings/r1'), rec('katie'));
+      tx.set(doc(d, 'recordings/r1/body/current'), { json: '[]' });
+      tx.set(doc(d, 'users/katie/places/0'), { recording: 'r1' });
+    })
+  );
 });
 
 test('private means nobody else, signed in or not', async () => {
@@ -112,7 +137,10 @@ test('private means nobody else, signed in or not', async () => {
 });
 
 test('public can be read by anyone and changed by no one else', async () => {
-  await save('katie', rec('katie', { visibility: 'public' }));
+  await save(
+    'katie',
+    rec('katie', { visibility: 'public', title: 'June Apple' })
+  );
   await assertSucceeds(getDoc(doc(db(null), 'recordings/r1')));
   await assertSucceeds(getDoc(doc(db(null), 'recordings/r1/body/current')));
   await assertSucceeds(
@@ -147,46 +175,123 @@ test('junk is refused', async () => {
     { extra: 1 },
     { title: 'x'.repeat(201) },
     { visibility: 'friends' },
-    { id: 'other' },
     { durationSeconds: -1 },
     { audio: { fileName: 'a', mimeType: 'audio/mp4', bytes: 1, path: '/etc' } },
   ])
     await assertFails(save('katie', rec('katie', bad)));
+  const d = db('katie');
+  const wrongId = writeBatch(d);
+  wrongId.set(doc(d, 'recordings/r1'), rec('katie', { id: 'r2' }));
+  wrongId.set(doc(d, 'users/katie/places/0'), { recording: 'r1' });
+  await assertFails(wrongId.commit());
   await assertFails(setDoc(doc(db('katie'), 'anything/else'), { a: 1 }));
 });
 
 test('audio: only the owner writes, and nobody writes over it', async () => {
-  await assertSucceeds(put('katie', 'recordings/katie/r1'));
-  await assertSucceeds(getBytes(ref(files('katie'), 'recordings/katie/r1')));
+  await assertSucceeds(put('katie', 'recordings/katie/0'));
+  await assertSucceeds(getBytes(ref(files('katie'), 'recordings/katie/0')));
   for (const who of ['mallory', null]) {
-    await assertFails(put(who, 'recordings/katie/r1'));
-    await assertFails(put(who, 'recordings/katie/new'));
-    await assertFails(getBytes(ref(files(who), 'recordings/katie/r1')));
-    await assertFails(deleteObject(ref(files(who), 'recordings/katie/r1')));
+    await assertFails(put(who, 'recordings/katie/0'));
+    await assertFails(put(who, 'recordings/katie/7'));
+    await assertFails(getBytes(ref(files(who), 'recordings/katie/0')));
+    await assertFails(deleteObject(ref(files(who), 'recordings/katie/0')));
   }
 });
 
 test('audio: public opens it to listeners, private closes it again', async () => {
-  await put('katie', 'recordings/katie/r1');
-  const mine = ref(files('katie'), 'recordings/katie/r1');
+  await put('katie', 'recordings/katie/0');
+  const mine = ref(files('katie'), 'recordings/katie/0');
   await assertFails(
-    updateMetadata(ref(files('mallory'), 'recordings/katie/r1'), {
+    updateMetadata(ref(files('mallory'), 'recordings/katie/0'), {
       customMetadata: { visibility: 'public' },
     })
   );
   await assertSucceeds(
     updateMetadata(mine, { customMetadata: { visibility: 'public' } })
   );
-  await assertSucceeds(getBytes(ref(files(null), 'recordings/katie/r1')));
+  await assertSucceeds(getBytes(ref(files(null), 'recordings/katie/0')));
   await assertSucceeds(
     updateMetadata(mine, { customMetadata: { visibility: 'private' } })
   );
-  await assertFails(getBytes(ref(files(null), 'recordings/katie/r1')));
+  await assertFails(getBytes(ref(files(null), 'recordings/katie/0')));
 });
 
 test('audio: only audio, and only in the right place', async () => {
   await assertFails(
-    put('katie', 'recordings/katie/r1', { contentType: 'text/html' })
+    put('katie', 'recordings/katie/0', { contentType: 'text/html' })
   );
-  await assertFails(put('katie', 'elsewhere/katie/r1'));
+  await assertFails(put('katie', 'elsewhere/katie/0'));
+});
+
+test('limits: every recording needs its own place, and there are 10', async () => {
+  await assertFails(save('katie', rec('katie'), { claim: false }));
+  await assertSucceeds(save('katie', rec('katie', { place: 9 })));
+  for (const place of [10, -1, 1.5, '3'])
+    await assertFails(save('katie', rec('katie', { id: 'r2', place })));
+  // two recordings can't share one
+  await assertFails(save('katie', rec('katie', { id: 'r2', place: 9 })));
+  // nor point at a place another recording holds
+  await assertFails(
+    save('katie', rec('katie', { id: 'r2', place: 9 }), { claim: false })
+  );
+  // nor move, which would leave the old one free
+  await assertFails(updateDoc(doc(db('katie'), 'recordings/r1'), { place: 3 }));
+});
+
+test('limits: a place is only free once its recording is gone', async () => {
+  await save('katie');
+  const d = db('katie');
+  await assertFails(deleteDoc(doc(d, 'users/katie/places/0')));
+  await assertFails(
+    setDoc(doc(d, 'users/katie/places/0'), { recording: 'r2' })
+  );
+  await assertFails(
+    setDoc(doc(d, 'users/katie/places/1'), { recording: 'r1' })
+  );
+  await deleteDoc(doc(d, 'recordings/r1/body/current'));
+  await deleteDoc(doc(d, 'recordings/r1'));
+  await assertSucceeds(save('katie', rec('katie', { id: 'r2' })));
+  // and nobody touches somebody else's
+  await assertFails(getDoc(doc(db('mallory'), 'users/katie/places/0')));
+  await assertFails(
+    setDoc(doc(db('mallory'), 'users/katie/places/5'), { recording: 'r2' })
+  );
+});
+
+test('limits: audio only goes in a numbered place, up to 25 MB', async () => {
+  for (const name of ['10', '01', '-1', 'r1', '1.0'])
+    await assertFails(put('katie', `recordings/katie/${name}`));
+  const mb = (n) => new Uint8Array(n * 1024 * 1024);
+  const file = ref(files('katie'), 'recordings/katie/1');
+  await assertSucceeds(uploadBytes(file, mb(25), { contentType: 'audio/mp4' }));
+  await assertFails(uploadBytes(file, mb(26), { contentType: 'audio/mp4' }));
+});
+
+test('public: needs a name, and strangers can hear but not browse the files', async () => {
+  await assertFails(save('katie', rec('katie', { visibility: 'public' })));
+  await put('katie', 'recordings/katie/0', {
+    contentType: 'audio/mp4',
+    customMetadata: { visibility: 'public' },
+  });
+  await assertSucceeds(getBytes(ref(files(null), 'recordings/katie/0')));
+  await assertFails(listAll(ref(files('mallory'), 'recordings/katie')));
+});
+
+test('reports: signed in, about something public, once each, and unreadable', async () => {
+  const report = (uid, over = {}) =>
+    setDoc(doc(db(uid), `reports/r1_${uid}`), {
+      recording: 'r1',
+      by: uid,
+      reason: 'not theirs',
+      at: serverTimestamp(),
+      ...over,
+    });
+  await save('katie', rec('katie', { title: 'x' }));
+  await assertFails(report('mallory')); // private: they shouldn't know it exists
+  await updateDoc(doc(db('katie'), 'recordings/r1'), { visibility: 'public' });
+  await assertFails(report('mallory', { by: 'katie' }));
+  await assertFails(report('mallory', { reason: 'x'.repeat(501) }));
+  await assertSucceeds(report('mallory'));
+  await assertFails(report('mallory'));
+  await assertFails(getDoc(doc(db('katie'), 'reports/r1_mallory')));
 });

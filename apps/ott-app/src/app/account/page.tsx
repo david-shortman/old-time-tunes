@@ -91,9 +91,12 @@ export default function AccountPage() {
         <h1>Your account</h1>
         <p className={styles.email}>{account.user.email}</p>
         <p role="status">{describe(account.sync)}</p>
+        {account.sync?.error && (
+          <p className={styles.quiet}>Reason: {account.sync.error}</p>
+        )}
         <p className={styles.quiet}>
-          Your recordings are private. Other people can’t find or play them. The
-          person who runs this site could open them if something needs fixing.
+          Your recordings are private unless you make them public. The person
+          who runs this site could open private ones if something needs fixing.
         </p>
         <button
           className={styles.secondary}

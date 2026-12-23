@@ -2,7 +2,12 @@ import 'fake-indexeddb/auto';
 import { IndexedDbTuneRepository } from './indexeddb-repository';
 import type { RemoteLibrary, RemoteRecord } from './repository';
 import { SyncEngine, type SyncStatus } from './sync';
-import type { NewTune, TuneRecord } from './types';
+import {
+  LimitError,
+  MAX_AUDIO_BYTES,
+  type NewTune,
+  type TuneRecord,
+} from './types';
 
 const UID = 'katie';
 const take = (title = ''): NewTune => ({
@@ -43,26 +48,40 @@ class FakeAccount implements RemoteLibrary {
     this.check();
     return { transcription: this.records.get(id)?.transcription ?? [] };
   }
+  room = 10;
   async save(r: TuneRecord) {
     this.check();
-    if (!this.audio.has(r.id)) throw new Error('listed without audio');
+    const have = this.records.get(r.id);
+    if (!have && this.records.size >= this.room) throw new LimitError('full');
+    const used = new Set([...this.records.values()].map((x) => x.place));
+    let place = have?.place ?? 0;
+    while (!have && used.has(place)) place++;
+    this.records.set(r.id, { ...r, place, dirty: undefined });
+    this.tell();
+    return { place, isNew: !have };
+  }
+  async uploadAudio(r: TuneRecord, audio: Blob) {
+    this.check();
+    this.uploads++;
+    this.audio.set(r.id, audio);
+    this.open.set(r.id, r.visibility ?? 'private');
     this.records.set(r.id, {
-      ...r,
-      dirty: undefined,
-      audioUploaded: undefined,
+      ...(this.records.get(r.id) as TuneRecord),
+      hasAudio: true,
     });
     this.tell();
   }
-  async uploadAudio(_uid: string, id: string, audio: Blob) {
+  open = new Map<string, string>();
+  async setAudioVisibility(r: TuneRecord, v: 'private' | 'public') {
     this.check();
-    this.uploads++;
-    this.audio.set(id, audio);
+    this.open.set(r.id, v);
   }
-  async downloadAudio(_uid: string, id: string) {
+  async downloadAudio(r: { place?: number }) {
     this.check();
-    return this.audio.get(id) as Blob;
+    const id = [...this.records.values()].find((x) => x.place === r.place)?.id;
+    return this.audio.get(id ?? '') as Blob;
   }
-  async remove(_uid: string, id: string) {
+  async remove({ id }: { id: string }) {
     this.check();
     this.records.delete(id);
     this.audio.delete(id);
@@ -97,7 +116,7 @@ describe('SyncEngine', () => {
   });
   afterEach(() => engine.stop());
 
-  it('sends a new recording, audio first', async () => {
+  it('sends a new recording and its sound', async () => {
     await begin();
     const r = await store.create(take());
     await settle();
@@ -125,7 +144,7 @@ describe('SyncEngine', () => {
     await begin();
     expect((await store.get(other.id))?.title).toBe('June Apple');
     expect(await store.localAudio(other.id)).toBeUndefined();
-    store.fetchAudio = (r) => account.downloadAudio(UID, r.id);
+    store.fetchAudio = (r) => account.downloadAudio(r);
     expect(await (await store.getAudio(other.id))?.text()).toBe('there');
     expect(await store.localAudio(other.id)).toBeDefined();
   });
@@ -140,6 +159,14 @@ describe('SyncEngine', () => {
     account.tell();
     await settle();
     expect((await store.get('x'))?.title).toBe('theirs');
+  });
+
+  it('keeps an edit made after one from a device whose clock runs fast', async () => {
+    await makeRemote('x', 'theirs', '2099-01-01T00:00:00.000Z');
+    await begin();
+    await store.update('x', { title: 'mine, later' });
+    await settle();
+    expect(account.records.get('x')?.title).toBe('mine, later');
   });
 
   it('never drops a recording the account has not got', async () => {
@@ -232,6 +259,84 @@ describe('SyncEngine', () => {
     store.owner = UID;
   });
 
+  it('says when the account is full, and keeps the recording here', async () => {
+    account.room = 1;
+    await begin();
+    await store.create(take('first'));
+    await settle();
+    const second = await store.create(take('second'));
+    await settle();
+    expect(status).toEqual({ state: 'done', pending: 1, limit: 'full' });
+    expect(await store.getAudio(second.id)).toBeDefined();
+    account.room = 2;
+    await settle();
+    expect(status).toEqual({ state: 'done', pending: 0 });
+  });
+
+  it('does not let one that is too big hold up the others', async () => {
+    await begin();
+    const big = await store.create({
+      ...take('big'),
+      audio: new Blob([new Uint8Array(MAX_AUDIO_BYTES + 1)]),
+    });
+    const small = await store.create(take('small'));
+    await settle();
+    expect(account.audio.has(small.id)).toBe(true);
+    expect(account.records.has(big.id)).toBe(false);
+    expect(status).toEqual({ state: 'done', pending: 1, limit: 'too-big' });
+  });
+
+  it('stops instead of looping when the account never settles', async () => {
+    let saves = 0;
+    const save = account.save.bind(account);
+    account.save = async (r) => {
+      saves++;
+      const done = await save(r);
+      await store.update(r.id, { title: `again ${saves}` }); // always something new to send
+      return done;
+    };
+    const errors: Array<string | undefined> = [];
+    engine = new SyncEngine(store, account, UID, (x) => errors.push(x.error));
+    engine.start();
+    await store.create(take());
+    await settle();
+    engine.stop();
+    expect(errors).toContain('sync did not settle');
+    expect(saves).toBeLessThan(60);
+  });
+
+  it('opens and closes the sound along with the recording', async () => {
+    await begin();
+    const r = await store.create(take('June Apple'));
+    await settle();
+    expect(account.open.get(r.id)).toBe('private');
+    await store.update(r.id, { visibility: 'public' });
+    await settle();
+    expect(account.open.get(r.id)).toBe('public');
+    expect(account.records.get(r.id)?.visibility).toBe('public');
+    await store.update(r.id, { visibility: 'private' });
+    await settle();
+    expect(account.open.get(r.id)).toBe('private');
+    expect(account.uploads).toBe(1);
+  });
+
+  it('picks up the sound when it arrives after the notes', async () => {
+    await makeRemote('x', 'June Apple');
+    account.records.set('x', {
+      ...(account.records.get('x') as TuneRecord),
+      hasAudio: false,
+    });
+    await begin();
+    expect((await store.get('x'))?.audioUploaded).toBe(false);
+    account.records.set('x', {
+      ...(account.records.get('x') as TuneRecord),
+      hasAudio: true,
+    });
+    account.tell();
+    await settle();
+    expect((await store.get('x'))?.audioUploaded).toBe(true);
+  });
+
   async function makeRemote(id: string, title: string, updatedAt?: string) {
     const at = updatedAt ?? '2026-01-01T00:00:00.000Z';
     const r: TuneRecord = {
@@ -242,6 +347,8 @@ describe('SyncEngine', () => {
       audio: { fileName: 'a.m4a', mimeType: 'audio/mp4', bytes: 5 },
       createdAt: at,
       updatedAt: at,
+      place: 40,
+      hasAudio: true,
     };
     account.records.set(id, r);
     account.audio.set(id, new Blob(['there'], { type: 'audio/mp4' }));

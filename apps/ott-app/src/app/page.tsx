@@ -1,11 +1,16 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import type { OTTNote } from '@ot-tunes/notes';
-import { groupTunes, keyTabs, searchTunes } from '@ot-tunes/library';
+import {
+  groupTunes,
+  keyTabs,
+  searchTunes,
+  type TuneSummary,
+} from '@ot-tunes/library';
 import { detectKey, estimateTempo } from '@old-time-tunes/ott-react-playback';
 import { getRepository } from './lib/repository';
-import { WhereItLives } from './lib/account';
+import { accountsOn, openLibrary, WhereItLives } from './lib/account';
 import { useLibrary, waiting } from './lib/use-library';
 import styles from './library.module.css';
 
@@ -20,10 +25,34 @@ export default function Library() {
   const [error, setError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
 
-  const toName = waiting(recordings ?? []).length;
+  const [everyones, setEveryones] = useState(false);
+  const [open, setOpen] = useState<TuneSummary[] | null>(null);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('who') === 'everyone')
+      setEveryones(accountsOn);
+  }, []);
+  useEffect(() => {
+    if (!everyones) return;
+    let gone = false;
+    setError(null);
+    openLibrary()
+      .then((l) => l?.listPublic())
+      .then((l) => !gone && setOpen(l ?? []))
+      .catch(
+        () =>
+          !gone &&
+          setError('Couldn’t load everyone’s tunes. Check your signal.')
+      );
+    return () => {
+      gone = true;
+    };
+  }, [everyones]);
+
+  const toName = everyones ? 0 : waiting(recordings ?? []).length;
+  const source = everyones ? open : recordings;
   const named = useMemo(
-    () => (recordings ?? []).filter((r) => r.status !== 'toName'),
-    [recordings]
+    () => (source ?? []).filter((r) => r.status !== 'toName'),
+    [source]
   );
   const tunes = useMemo(() => groupTunes(named), [named]);
   const searching = query.trim() !== '';
@@ -77,6 +106,28 @@ export default function Library() {
       <h1 className={styles.heading}>
         {searching || key === ALL ? 'Tunes' : `Tunes in ${key}`}
       </h1>
+      {accountsOn && (
+        <div className={styles.whose} role="group" aria-label="Whose tunes">
+          {[false, true].map((all) => (
+            <button
+              key={String(all)}
+              aria-pressed={everyones === all}
+              onClick={() => {
+                setEveryones(all);
+                setKey(ALL);
+                setQuery('');
+                window.history.replaceState(
+                  null,
+                  '',
+                  all ? '/?who=everyone' : '/'
+                );
+              }}
+            >
+              {all ? 'Everyone’s' : 'Yours'}
+            </button>
+          ))}
+        </div>
+      )}
       {(error ?? readError) && (
         <p className={styles.error}>{error ?? readError}</p>
       )}
@@ -116,7 +167,11 @@ export default function Library() {
         </Link>
       )}
 
-      {recordings && tunes.length === 0 && (
+      {everyones && !open && !error && <p>Loading…</p>}
+      {everyones && open && tunes.length === 0 && (
+        <p>Nobody has made a tune public yet. Yours could be the first.</p>
+      )}
+      {!everyones && recordings && tunes.length === 0 && (
         <section className={styles.empty}>
           <h2>No tunes yet</h2>
           <p>
@@ -167,7 +222,7 @@ export default function Library() {
         </section>
       ))}
 
-      {recordings && recordings.length > 0 && (
+      {!everyones && recordings && recordings.length > 0 && (
         <WhereItLives className={styles.footnote} />
       )}
     </main>

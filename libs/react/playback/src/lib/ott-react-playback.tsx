@@ -73,6 +73,8 @@ export type OttReactPlaybackProps = {
   onGridChange?: (grid: Grid) => void;
   /** Start in the learner's player or in the editor. */
   defaultMode?: 'editor' | 'player';
+  /** listeners can't open the editor */
+  playerOnly?: boolean;
 };
 
 export type LoopRegion = { start: number; end: number };
@@ -111,6 +113,7 @@ export function OttReactPlayback({
   initialGrid,
   onGridChange,
   defaultMode = 'editor',
+  playerOnly = false,
 }: OttReactPlaybackProps) {
   const [uiMode, setUiMode] = useState<'editor' | 'player'>(defaultMode);
   // ---- grid: detected from the as-played notes unless a saved grid is given
@@ -563,7 +566,7 @@ export function OttReactPlayback({
           onRate={setRate}
           onPrevNote={() => jumpToNote(-1)}
           onNextNote={() => jumpToNote(1)}
-          onEdit={() => setUiMode('editor')}
+          onEdit={playerOnly ? undefined : () => setUiMode('editor')}
         />
       ) : (
         <>

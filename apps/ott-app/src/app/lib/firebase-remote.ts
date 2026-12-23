@@ -3,30 +3,46 @@ import {
   doc,
   getDoc,
   getDocFromServer,
+  getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
   where,
   writeBatch,
   type Firestore,
+  type Transaction,
 } from 'firebase/firestore';
 import {
   deleteObject,
   getBlob,
   ref,
+  updateMetadata,
   uploadBytes,
   type FirebaseStorage,
 } from 'firebase/storage';
-import type {
-  RemoteLibrary,
-  RemoteNotes,
-  RemoteRecord,
-  TuneRecord,
+import {
+  LimitError,
+  MAX_AUDIO_BYTES,
+  MAX_RECORDINGS,
+  type RemoteLibrary,
+  type RemoteNotes,
+  type RemoteRecord,
+  type TuneRecord,
 } from '@ot-tunes/library';
 
 const MAX_NOTES_CHARS = 950_000; // a Firestore document tops out at 1 MiB
 
-/** The account's library: recordings/{id}, its notes in body/current, its audio in file storage. */
+/** The account's library: recordings/{id}, its notes in body/current, its audio in one of the
+ *  owner's numbered places in file storage. */
 export class FirebaseLibrary implements RemoteLibrary {
+  /** which places the account's recordings hold, as last heard */
+  private places = new Map<number, string>();
+
   constructor(private db: Firestore, private files: FirebaseStorage) {}
 
   private record(id: string) {
@@ -35,8 +51,8 @@ export class FirebaseLibrary implements RemoteLibrary {
   private body(id: string) {
     return doc(this.db, 'recordings', id, 'body', 'current');
   }
-  private file(uid: string, id: string) {
-    return ref(this.files, `recordings/${uid}/${id}`);
+  private file(r: { ownerUid?: string; place?: number }) {
+    return ref(this.files, `recordings/${r.ownerUid}/${r.place}`);
   }
 
   watch(
@@ -50,7 +66,9 @@ export class FirebaseLibrary implements RemoteLibrary {
       (snap) => {
         // only what the server has confirmed: an empty offline list must not look like "all deleted"
         if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-        onList(snap.docs.map((d) => d.data() as RemoteRecord));
+        const records = snap.docs.map((d) => d.data() as RemoteRecord);
+        this.places = new Map(records.map((r) => [r.place ?? -1, r.id]));
+        onList(records);
       },
       onError
     );
@@ -72,41 +90,136 @@ export class FirebaseLibrary implements RemoteLibrary {
     const {
       dirty,
       audioUploaded,
+      audioVisibility,
       transcription,
       playedTranscription,
       ...meta
     } = record;
-    const batch = writeBatch(this.db);
-    batch.set(this.record(record.id), {
-      ...meta,
-      visibility: record.visibility ?? 'private',
+    const json = notesJson({ transcription, playedTranscription });
+    const uid = record.ownerUid as string;
+    return runTransaction(this.db, async (tx) => {
+      const now = await tx.get(this.record(record.id));
+      const isNew = !now.exists();
+      const place = isNew
+        ? await this.freePlace(tx, uid)
+        : (now.data()['place'] as number);
+      tx.set(this.record(record.id), {
+        ...meta,
+        visibility: record.visibility ?? 'private',
+        hasAudio: !isNew && record.hasAudio === true,
+        place,
+      });
+      tx.set(this.body(record.id), { json });
+      if (isNew) tx.set(this.place(uid, place), { recording: record.id });
+      this.places.set(place, record.id);
+      return { place, isNew };
     });
-    batch.set(this.body(record.id), {
-      json: notesJson({ transcription, playedTranscription }),
-    });
-    await batch.commit();
   }
 
-  async uploadAudio(uid: string, id: string, audio: Blob) {
-    await uploadBytes(this.file(uid, id), audio, {
+  private place(uid: string, n: number) {
+    return doc(this.db, 'users', uid, 'places', String(n));
+  }
+
+  /** The lowest place nothing holds. The list says where to look first; the server has the last word. */
+  private async freePlace(tx: Transaction, uid: string): Promise<number> {
+    const all = [...Array(MAX_RECORDINGS).keys()];
+    const likely = all.filter((n) => !this.places.has(n));
+    for (const n of [...likely, ...all.filter((n) => this.places.has(n))]) {
+      const held = await tx.get(this.place(uid, n));
+      if (!held.exists()) return n;
+      const by = await tx.get(this.record(held.data()['recording']));
+      if (!by.exists()) return n;
+    }
+    throw new LimitError('full');
+  }
+
+  async uploadAudio(record: TuneRecord, audio: Blob) {
+    if (audio.size > MAX_AUDIO_BYTES) throw new LimitError('too-big');
+    await uploadBytes(this.file(record), audio, {
       contentType: audio.type.split(';')[0] || 'audio/mp4',
-      customMetadata: { visibility: 'private' },
+      cacheControl: 'private, max-age=0',
+      customMetadata: { visibility: record.visibility ?? 'private' },
+    });
+    await updateDoc(this.record(record.id), { hasAudio: true });
+  }
+
+  async setAudioVisibility(
+    record: TuneRecord,
+    visibility: 'private' | 'public'
+  ) {
+    await updateMetadata(this.file(record), {
+      customMetadata: { visibility },
     });
   }
 
-  downloadAudio(uid: string, id: string) {
-    return getBlob(this.file(uid, id));
+  downloadAudio(record: { ownerUid?: string; place?: number }) {
+    return getBlob(this.file(record));
   }
 
-  async remove(uid: string, id: string) {
-    await deleteObject(this.file(uid, id)).catch((e: { code?: string }) => {
-      if (e.code !== 'storage/object-not-found') throw e;
-    });
-    if (!(await this.exists(id))) return;
+  async remove({
+    id,
+    ownerUid,
+    place,
+  }: {
+    id: string;
+    ownerUid: string;
+    place?: number;
+  }) {
+    const now = await getDocFromServer(this.record(id));
+    if (!now.exists()) return;
+    const at = (now.data()['place'] as number | undefined) ?? place;
+    if (at !== undefined)
+      await deleteObject(this.file({ ownerUid, place: at })).catch(
+        (e: { code?: string }) => {
+          if (e.code !== 'storage/object-not-found') throw e;
+        }
+      );
     const batch = writeBatch(this.db);
     batch.delete(this.body(id));
     batch.delete(this.record(id));
+    if (at !== undefined) batch.delete(this.place(ownerUid, at));
     await batch.commit();
+  }
+
+  // ---- what anyone can see, signed in or not
+
+  /** The newest public recordings. */
+  async listPublic(max = 200): Promise<RemoteRecord[]> {
+    const snap = await getDocs(
+      query(
+        collection(this.db, 'recordings'),
+        where('visibility', '==', 'public'),
+        orderBy('updatedAt', 'desc'),
+        limit(max)
+      )
+    );
+    return snap.docs.map((d) => d.data() as RemoteRecord);
+  }
+
+  /** Someone's public recording, or undefined if there isn't one there to see. */
+  async getPublic(id: string): Promise<TuneRecord | undefined> {
+    try {
+      const snap = await getDoc(this.record(id));
+      if (!snap.exists()) return undefined;
+      return {
+        ...(snap.data() as RemoteRecord),
+        ...(await this.fetchNotes(id)),
+      };
+    } catch (e) {
+      // private and never-existed look the same from outside, on purpose
+      if ((e as { code?: string }).code === 'permission-denied')
+        return undefined;
+      throw e;
+    }
+  }
+
+  async report(id: string, uid: string, reason: string) {
+    await setDoc(doc(this.db, 'reports', `${id}_${uid}`), {
+      recording: id,
+      by: uid,
+      reason: reason.slice(0, 500),
+      at: serverTimestamp(),
+    });
   }
 }
 

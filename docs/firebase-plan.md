@@ -11,11 +11,19 @@ a server to run.
 - **On:** email-link sign-in, Firestore (`us-east1`, delete protection on), Storage (`us-east1`, a no-cost
   region). Neither location can be changed.
 - **The device saves first.** IndexedDB is the library the app reads. `SyncEngine` (`libs/ts/library`) copies
-  it to and from the account: audio first, then the recording and its notes in one batch. The newer edit
-  wins. Audio comes down the first time it is played. Firestore's own offline cache is not used.
-- **Data:** `recordings/{id}` with `ownerUid` and `visibility`, notes in `recordings/{id}/body/current` as one
-  JSON string, audio at `recordings/{ownerUid}/{id}`. No shared `tunes` collection: the October rules let any
-  signed-in person rename any tune, and overwrite any audio file.
+  it to and from the account: the recording and its notes first, which claims its place, then the audio.
+  The newer edit wins. Audio comes down the first time it is played. Firestore's own offline cache is not used.
+- **Data:** `recordings/{id}` with `ownerUid`, `visibility` and `place`; notes in `recordings/{id}/body/current` as
+  one JSON string; audio at `recordings/{ownerUid}/{place}`. No shared `tunes` collection: the October rules let
+  any signed-in person rename any tune, and overwrite any audio file.
+- **Limits:** 10 recordings per person, 25 MB each. Each person has 10 numbered places in `users/{uid}/places`. A
+  recording must hold one, and its audio file is named after it, so the rules alone cap what anyone can store:
+  no server code, and a modified app can't get past it. To change it, edit the place checks in `firestore.rules`
+  and `storage.rules`, and `MAX_RECORDINGS`. It does not cap how many accounts someone makes.
+- **Public:** the owner sets `visibility`. Going public opens the audio file too, and going private closes it first.
+  Needs a name. Public recordings are listed under "Everyone's" and have a link that works signed out.
+- **Reports** land in `reports/{recording}_{uid}`. Nobody can read them from the app: look in the Firebase console.
+  To take something down, set its `visibility` to `private` there, and the same on the audio file's metadata.
 - **Signing out** takes the account's recordings off the device, except any not yet saved.
 - **Rules are tested** against the real rules engine: `npm run test:rules`, also in CI.
 - **Try it locally:** `npx firebase emulators:start --project demo-ott --only auth,firestore,storage`, then the
@@ -25,7 +33,7 @@ a server to run.
   the tap, because Safari blocks a window that opens late. Links to `/account` are full page loads for that reason.
 - **Live** at old-time-tunes.web.app since 2026-12-23. Deploy with `firebase deploy --only hosting`.
 - **Emailed links** from `firebaseapp.com` did not arrive in the first real test. Plan: send from oldtimetunes.com.
-- **Not done:** the public switch, limits on how much one account can store, App Check, a budget alert, a
+- **Not done:** App Check, a budget alert, a
   proper sender address for the emails, turning off App Hosting.
 
 ## What we already have, and what that implies

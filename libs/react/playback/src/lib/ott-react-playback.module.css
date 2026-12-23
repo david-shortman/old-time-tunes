@@ -180,3 +180,4 @@
 .conveyorNarrow .card:not(.cardCurrent) .cardFingering { visibility: hidden; }
 .conveyorNarrow .cardBoardBig svg { width: 100px; height: 138px; }
 @media (max-width: 640px) { .root { padding: 12px; } }
+.stripLegend { max-width: 100%; white-space: normal; overflow-wrap: anywhere; box-sizing: border-box; }
