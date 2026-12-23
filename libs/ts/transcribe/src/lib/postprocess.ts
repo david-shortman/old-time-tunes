@@ -1,6 +1,7 @@
 import type { OTTNote } from '@ot-tunes/notes';
 import { addPitchBendsToNoteEvents, noteFramesToTime, outputToNotesPoly } from '@spotify/basic-pitch/esm/toMidi.js';
 import { AUDIO_SAMPLE_RATE, CONTOURS_BINS_PER_SEMITONE, FFT_HOP } from './constants';
+import { pickMelody } from './melody';
 import type { ModelOutput } from './model';
 
 export type PostprocessOptions = {
@@ -15,26 +16,12 @@ export type PostprocessOptions = {
   monophonic?: boolean;
   /** an overlapping note quieter than this fraction of the current one is a harmonic ghost */
   ghostRatio?: number;
+  /** MIDI pitches of the open strings, when we know the tuning: a drone is always one of them */
+  openStrings?: ReadonlyArray<number> | null;
 };
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 export const midiToNoteName = (midi: number): string => `${NOTE_NAMES[((midi % 12) + 12) % 12]}${Math.floor(midi / 12) - 1}`;
-
-/** Same rule as ott_bp_api/postprocess.py: a new onset ends the previous note; quiet overlaps are ghosts. */
-export function enforceMonophonic(notes: OTTNote[], ghostRatio = 0.5): OTTNote[] {
-  const sorted = [...notes].sort((a, b) => a.startTimeSeconds - b.startTimeSeconds || a.pitchMidi - b.pitchMidi);
-  const out: OTTNote[] = [];
-  for (const n of sorted) {
-    const cur = out[out.length - 1];
-    if (cur && n.startTimeSeconds < cur.startTimeSeconds + cur.durationSeconds) {
-      if (n.amplitude < cur.amplitude * ghostRatio) continue;
-      cur.durationSeconds = n.startTimeSeconds - cur.startTimeSeconds;
-      if (cur.durationSeconds <= 0.02) out.pop();
-    }
-    out.push({ ...n });
-  }
-  return out;
-}
 
 /** Turn the model's frame activations into notes, matching the Python API's defaults. */
 export function outputToNotes(output: ModelOutput, o: PostprocessOptions = {}): OTTNote[] {
@@ -60,6 +47,6 @@ export function outputToNotes(output: ModelOutput, o: PostprocessOptions = {}): 
     pitchBends: (n.pitchBends ?? []).map((b) => b / CONTOURS_BINS_PER_SEMITONE),
     pitchMidi: n.pitchMidi,
   }));
-  if (o.monophonic ?? true) notes = enforceMonophonic(notes, o.ghostRatio ?? 0.5);
+  if (o.monophonic ?? true) notes = pickMelody(notes, o);
   return notes.sort((a, b) => a.startTimeSeconds - b.startTimeSeconds);
 }

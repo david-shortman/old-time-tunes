@@ -4,7 +4,7 @@
  *   node tools/explore/walk.mjs old-joe-clark.slow AEAE "A modal" [folder for screenshots]
  */
 import { join } from 'node:path';
-import { PHONE, TAKES, bringIn, open, serve, workOut } from './app.mjs';
+import { PHONE, TAKES, bringIn, nameIt, open, serve, workOut } from './app.mjs';
 
 const [take, tuning = 'GDAE', key = 'D', shots] = process.argv.slice(2);
 const site = await serve();
@@ -22,17 +22,7 @@ const shot = (name) =>
   shots && page.screenshot({ path: join(shots, `${name}.png`) });
 
 const id = await bringIn(page, site.url, join(TAKES, `${take}.wav`));
-await page.getByRole('textbox').fill('Test tune');
-await page.keyboard.press('Enter');
-await page
-  .getByRole('button', { name: new RegExp(`^${key}`) })
-  .first()
-  .click();
-await page
-  .getByRole('button', { name: new RegExp(`^${tuning}`) })
-  .first()
-  .click();
-await page.getByText('Where’d you learn it?').waitFor(); // the tuning is saved by now
+await nameIt(page, 'Test tune', key, tuning);
 await workOut(page, site.url, id);
 await shot('opens');
 
@@ -67,14 +57,14 @@ for (const [card, times] of cards) console.log(`  ${times} x ${card}`);
 await shot('ends');
 
 const phrase = () => player.getByText(/^Phrase \d+ of \d+$/).innerText();
-const was = await phrase();
-await page.reload();
-await player.waitFor();
-console.log(`Leave and come back: was on ${was}, now on ${await phrase()}`);
 console.log(
   'Asked the phone to keep its screen on:',
   (await page.evaluate(() => window.__awake)) ? 'yes' : 'no'
 );
+const was = await phrase();
+await page.reload();
+await player.waitFor();
+console.log(`Leave and come back: was on ${was}, now on ${await phrase()}`);
 await context.setOffline(true);
 site.close();
 console.log(

@@ -1,7 +1,11 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TuneRecord } from '@ot-tunes/library';
-import { detectKey, estimateTempo } from '@old-time-tunes/ott-react-playback';
+import {
+  detectKey,
+  estimateTempo,
+  stringsFor,
+} from '@old-time-tunes/ott-react-playback';
 import { formatBytes, transcribeAudio } from '@ot-tunes/transcribe';
 import { getRepository } from './repository';
 import { useTranscriberAssets } from './use-transcriber-assets';
@@ -38,7 +42,14 @@ export function NoteFinder({ tune, audio, onFound }: Props) {
       const { notes } = await transcribeAudio(
         await audio.arrayBuffer(),
         { modelUrl: FILES.modelUrl, wasmPaths: '/ort/', assets: bytes },
-        { monophonic: true, minNoteLengthMs: 58 },
+        {
+          monophonic: true,
+          minNoteLengthMs: 58,
+          openStrings:
+            tune.instrument === 'fiddle' && tune.tuning
+              ? stringsFor(tune.tuning)?.map((s) => s.pitch)
+              : null,
+        },
         setListening
       );
       if (!notes.length) {
@@ -67,7 +78,16 @@ export function NoteFinder({ tune, audio, onFound }: Props) {
       started.current = false;
       setListening(null);
     }
-  }, [assets, audio, onFound, tune.id, tune.key, tune.status]);
+  }, [
+    assets,
+    audio,
+    onFound,
+    tune.id,
+    tune.key,
+    tune.status,
+    tune.instrument,
+    tune.tuning,
+  ]);
 
   // already have what it needs: no reason to ask
   const tried = useRef(false);

@@ -40,6 +40,8 @@
 .fix button { min-height: 48px; border: 2px solid var(--ink, #241814); border-radius: 12px; background: var(--card, #fff); font-weight: 600; padding: 0 14px; }
 .quiet { justify-self: start; min-height: 44px; border: 0; background: none; padding: 0; text-decoration: underline; text-underline-offset: 4px; }
 
+/* a phone with the browser's own bars showing: Next has to be in reach when it opens */
+@media (max-height: 720px) { .player { gap: 10px; padding: 12px; } .card { min-height: 220px; } .rest { min-height: 290px; } .card svg { width: 104px; } }
 /* small or zoomed-in screens: the note and Next have to fit together */
 @media (max-height: 640px) { .card { min-height: 210px; } .rest { min-height: 284px; } .card svg { width: 100px; } }
 @media (min-width: 720px) { .player { width: 100%; max-width: 600px; margin-inline: auto; padding: 24px; } }

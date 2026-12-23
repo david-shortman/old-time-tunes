@@ -5,7 +5,9 @@ import type { TuneRecord } from '@ot-tunes/library';
 import { StepPlayer } from '@old-time-tunes/ott-react-playback';
 import { accountsOn, openLibrary, useAccount } from '../lib/account';
 import { formatDuration } from '../lib/repository';
+import { useAwake } from '../lib/use-awake';
 import { spellingKey, stringsOf } from './how-its-played';
+import { keepPlace, placeIn } from './place';
 import { share } from './who-can-hear';
 import styles from './tune.module.css';
 
@@ -15,6 +17,7 @@ type Found = { tune: TuneRecord; audioUrl: string | null };
 export function PublicTune({ id }: { id: string }) {
   const [found, setFound] = useState<Found | null | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
+  const stayAwake = useAwake();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -104,13 +107,17 @@ export function PublicTune({ id }: { id: string }) {
       ) : (
         <>
           {tune.transcription.length > 0 && (
-            <StepPlayer
-              notes={tune.transcription}
-              audioUrl={audioUrl}
-              tuneKey={spellingKey(tune)}
-              strings={stringsOf(tune)}
-              tempo={tune.grid}
-            />
+            <div onPointerDownCapture={stayAwake}>
+              <StepPlayer
+                notes={tune.transcription}
+                audioUrl={audioUrl}
+                tuneKey={spellingKey(tune)}
+                strings={stringsOf(tune)}
+                tempo={tune.grid}
+                startAtNote={placeIn(id)}
+                onMove={(n) => keepPlace(id, n)}
+              />
+            </div>
           )}
           <section className={styles.whole}>
             <h2>The whole recording</h2>

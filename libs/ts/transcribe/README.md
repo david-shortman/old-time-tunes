@@ -51,3 +51,9 @@ differing from ffmpeg/librosa, not from the note tracking. Threads are off unles
 (COOP/COEP headers); enabling them and the WebGPU build are the obvious next
 speedups. The wasm download is the real cost: ~14 MB (about 4 MB compressed),
 cached by the browser after the first visit.
+
+## One note at a time
+
+`melody.ts` picks the tune out of what the model hears: `pickMelody` leaves out drones, `dropRinging` leaves out the last note
+still ringing, and `trimTalking` leaves out a spoken name. The Python API still uses the older, simpler rule, so the two no
+longer match note for note with `monophonic` on. Measure changes with `tools/explore/ear.mjs`.

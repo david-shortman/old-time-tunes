@@ -23,6 +23,9 @@ export type StepPlayerProps = {
   tempo?: Tempo;
   /** how it's tuned, lowest string first. Null shows the notes with no fingers. */
   strings?: ReadonlyArray<OpenString> | null;
+  /** where they left off, as a note number; and where they are now */
+  startAtNote?: number;
+  onMove?: (note: number) => void;
   /** Given only to someone who may fix the notes. */
   onNotesChange?: (notes: OTTNote[]) => void;
 };
@@ -43,10 +46,12 @@ export function StepPlayer({
   tuneKey,
   tempo,
   strings = STANDARD,
+  startAtNote = 0,
+  onMove,
   onNotesChange,
 }: StepPlayerProps) {
   const [notes, setNotes] = useState(() => sorted(given));
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(startAtNote);
   const [resting, setResting] = useState(false); // at the end of a phrase
   const [rate, setRate] = useState(0.5);
   const [playing, setPlaying] = useState(false);
@@ -60,6 +65,9 @@ export function StepPlayer({
     phrases.findIndex(([a, b]) => i >= a && i <= b)
   );
   const [first, last] = phrases[phrase] ?? [0, 0];
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
+  useEffect(() => onMoveRef.current?.(first), [first]);
   const note = notes[i];
 
   const audio = useRef<HTMLAudioElement | null>(null);

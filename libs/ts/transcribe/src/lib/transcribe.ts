@@ -1,5 +1,7 @@
 import type { OTTNote } from '@ot-tunes/notes';
 import { decodeToModelRate } from './audio';
+import { AUDIO_SAMPLE_RATE } from './constants';
+import { dropRinging, trimTalking } from './melody';
 import { BasicPitchOnnx, type ModelOptions } from './model';
 import { outputToNotes, type PostprocessOptions } from './postprocess';
 
@@ -29,7 +31,8 @@ export async function transcribeAudio(
   const t2 = performance.now();
   const output = await m.run(samples, (done, total) => onProgress?.(done / total));
   const t3 = performance.now();
-  const notes = outputToNotes(output, post);
+  let notes = outputToNotes(output, post);
+  if (post.monophonic ?? true) notes = trimTalking(dropRinging(notes, samples, AUDIO_SAMPLE_RATE));
   const t4 = performance.now();
   return {
     notes,

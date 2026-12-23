@@ -73,17 +73,19 @@ export async function bringIn(page, url, file) {
   return new URL(page.url()).searchParams.get('id');
 }
 
-/** Name it by tapping through the questions, the way the screen asks. */
-export async function nameIt(page, title, { key, tuning } = {}) {
+/** Name it by tapping through the questions, the way the screen asks. key and tuning are how the button starts. */
+export async function nameIt(page, title, key, tuning) {
   await page.getByRole('textbox').fill(title);
   await page.keyboard.press('Enter');
-  if (key)
-    await page.getByRole('button', { name: key, exact: false }).first().click();
-  if (tuning)
-    await page
-      .getByRole('button', { name: tuning, exact: false })
-      .first()
-      .click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${key}`) })
+    .first()
+    .click();
+  await page
+    .getByRole('button', { name: new RegExp(`^${tuning}`) })
+    .first()
+    .click();
+  await page.getByText('Where’d you learn it?').waitFor(); // everything so far is saved by now
 }
 
 /** Open a tune and have its notes worked out. */

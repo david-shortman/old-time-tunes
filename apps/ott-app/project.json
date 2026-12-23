@@ -42,7 +42,7 @@
       "dependsOn": ["copy-assets"],
       "outputs": ["{projectRoot}/out"],
       "options": {
-        "command": "npx next build",
+        "command": "npx next build && node scripts/make-offline.mjs",
         "cwd": "apps/ott-app"
       }
     },

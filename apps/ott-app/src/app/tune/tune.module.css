@@ -46,3 +46,4 @@ body:has(.page) { background: var(--listen); }
 .whole audio { width: 100%; }
 .keeping { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 18px; }
 .header a { color: var(--ink); font-weight: 600; display: inline-block; padding: 8px 0; }
+@media (max-width: 40rem) { .crumbs { display: none; } } /* the bar at the bottom does this */

@@ -35,8 +35,8 @@ listened at full speed [3]. They were mostly guitarists who already played well.
 
 ## 1. Ear tests
 
-Six fiddle tunes, each played six ways: slow, jam speed, with drones, tuned 30 cents sharp, in a noisy kitchen, and with the
-name said first (because our screen asks for that). The sound comes from a synthesizer. **A take that fails here will fail
+Six fiddle tunes, each played eleven ways: slow, jam speed, tuned 30 cents sharp, in a noisy kitchen, with five kinds of drone,
+and with the name said first, short and long (because our screen asks for that). The sound comes from a synthesizer. **A take that fails here will fail
 on a real fiddle. One that passes still has to pass on a real one.**
 
 ```bash
@@ -50,7 +50,7 @@ npx nx run ott-app:export && node tools/explore/ear.mjs
 It counts what a learner would trip on: wrong, missed and extra notes, and how many runs of 8 have nothing wrong. Timing isn't
 scored, because the learner sets the pace.
 
-The gap to fill: real fiddle takes with notes checked by a player. Three from Katie would be worth more than all 36 of these.
+The gap to fill: real fiddle takes with notes checked by a player. Three from Katie would be worth more than all 66 of these.
 
 ## 2. Sessions
 
@@ -118,17 +118,17 @@ Three people won't prove anything general. They're enough to find out what's in 
 
 Update this after every round. States: **fails**, **holds up so far**, **met** (sit-down only), **not tested**.
 
-| | 2026-12-23 | |
+| | After round 2, 2026-12-23 | |
 |---|---|---|
-| N1 Right notes | **Fails** | Fine on single notes, 38% wrong with drones |
-| N2 Right finger | Holds up so far | Failed this round, fixed the same day. Three of the six tunings walked |
+| N1 Right notes | **Fails**, just | 100% on slow drones below, 80% when they come and go as loud as the tune |
+| N2 Right finger | Holds up so far | Three of the six tunings walked |
 | N3 Small bits, again | Not tested | |
 | N4 Holds the note | Not tested | Nothing moves by itself, but the two minutes weren't timed |
-| N5 Hands full | **Fails** | Next is covered when it opens. We never ask for the screen to stay on |
-| N6 Hear it first | **Fails** | Below the fold until the notes are worked out |
+| N5 Hands full | Holds up so far | Next in reach, screen stays on. Never on a real stand |
+| N6 Hear it first | Holds up so far | |
 | N7 Catch it now | Holds up so far | David's iPhone, through a screen lock. Never with a fiddle |
 | N8 Find it at the jam | Holds up so far | Not by tuning, and not misspelled |
-| N9 Where we play | **Fails** | Doesn't open without a signal |
+| N9 Where we play | Holds up so far | Opens without a signal. Not tried on an iPhone |
 | N10 Still mine | Not tested | |
 
 ## Sources

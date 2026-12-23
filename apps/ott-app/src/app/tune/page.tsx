@@ -24,7 +24,9 @@ import {
 import { useLibrary } from '../lib/use-library';
 import { NoteFinder } from '../lib/note-finder';
 import { PublicTune } from './public-tune';
+import { useAwake } from '../lib/use-awake';
 import { spellingKey, stringsOf } from './how-its-played';
+import { keepPlace, placeIn } from './place';
 import { WhoCanHear } from './who-can-hear';
 import styles from './tune.module.css';
 
@@ -54,6 +56,7 @@ function TuneView() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [audio, setAudio] = useState<Blob | null>(null);
   const [fullEditor, setFullEditor] = useState(false);
+  const stayAwake = useAwake();
   const [noSound, setNoSound] = useState(false);
   const [editing, setEditing] = useState(false);
   const [details, setDetails] = useState<TuneDetails>(emptyDetails());
@@ -269,25 +272,38 @@ function TuneView() {
       ) : (
         <>
           {tune.transcription.length === 0 ? (
-            <NoteFinder tune={tune} audio={audio} onFound={setTune} />
+            <>
+              <section className={styles.whole}>
+                <h2>The whole recording</h2>
+                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                <audio controls src={audioUrl} />
+              </section>
+              <NoteFinder tune={tune} audio={audio} onFound={setTune} />
+            </>
           ) : (
-            <StepPlayer
-              notes={tune.transcription}
-              audioUrl={audioUrl}
-              tuneKey={spellingKey(tune)}
-              strings={stringsOf(tune)}
-              tempo={tune.grid}
-              onNotesChange={(notes) => {
-                setTune((t) => (t ? { ...t, transcription: notes } : t));
-                queueSave({ transcription: notes });
-              }}
-            />
+            <>
+              <div onPointerDownCapture={stayAwake}>
+                <StepPlayer
+                  notes={tune.transcription}
+                  audioUrl={audioUrl}
+                  tuneKey={spellingKey(tune)}
+                  strings={stringsOf(tune)}
+                  tempo={tune.grid}
+                  startAtNote={placeIn(id)}
+                  onMove={(n) => keepPlace(id, n)}
+                  onNotesChange={(notes) => {
+                    setTune((t) => (t ? { ...t, transcription: notes } : t));
+                    queueSave({ transcription: notes });
+                  }}
+                />
+              </div>
+              <section className={styles.whole}>
+                <h2>The whole recording</h2>
+                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                <audio controls src={audioUrl} />
+              </section>
+            </>
           )}
-          <section className={styles.whole}>
-            <h2>The whole recording</h2>
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <audio controls src={audioUrl} />
-          </section>
         </>
       )}
 
