@@ -9,6 +9,8 @@ export type Take = {
   startedAt: string;
   /** the phone stopped it (screen lock, a call, another app), not the player */
   cutShort: boolean;
+  /** not one sample above zero: the microphone was on but sent nothing */
+  silent: boolean;
 };
 
 export type RecorderStatus = 'idle' | 'starting' | 'recording' | 'saving';
@@ -17,6 +19,11 @@ export const CHUNK_MS = 2000;
 /** held while a take is live, so another tab doesn't mistake it for an abandoned one */
 export const draftLock = (id: string) => `ott-draft-${id}`;
 const LEVELS = 36;
+/** A working mic is never this quiet, even in an empty room. Only a dead one sends pure zeros. */
+const DEAD = 1e-5;
+const DEAD_AFTER_S = 3;
+/** Stop fills the screen, so a second tap lands on whatever comes next. Ignore it. */
+const REST_MS = 800;
 
 /** AAC first: it plays everywhere. Left to choose, Chrome puts Opus in an mp4, which older iPhones can't play. */
 const pickMime = () =>
@@ -75,6 +82,8 @@ export function useRecorder(
   const [seconds, setSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [unheard, setUnheard] = useState(false);
+  const endedAt = useRef(-Infinity);
   const stopRef = useRef<(() => void) | null>(null);
   const onTakeRef = useRef(onTake);
   onTakeRef.current = onTake;
@@ -82,11 +91,13 @@ export function useRecorder(
 
   const start = useCallback(
     async (tuning?: string) => {
-      if (stopRef.current) return;
+      if (stopRef.current || performance.now() - endedAt.current < REST_MS)
+        return;
       stopRef.current = () => undefined; // claimed: a second tap does nothing
       setError(null);
       setSeconds(0);
       setLevels([]);
+      setUnheard(false);
       setStatus('starting');
       let stream: MediaStream | null = null;
       let context: AudioContext | null = null;
@@ -157,6 +168,8 @@ export function useRecorder(
         const t0 = performance.now();
         const elapsed = () => (performance.now() - t0) / 1000;
         let length = 0;
+        let heardAt = 0;
+        let heardAny = false;
         const finish = () => {
           length = length || elapsed();
           if (recorder.state !== 'inactive') recorder.stop();
@@ -164,10 +177,17 @@ export function useRecorder(
         recorder.onstop = async () => {
           length = length || elapsed();
           release();
+          endedAt.current = performance.now();
           setStatus('saving');
           await writes;
           try {
-            if (!pieces.length) throw new Error('nothing was captured');
+            if (!pieces.length) {
+              await drafts.discard(draftId);
+              setError(
+                'Nothing was recorded. The microphone was on, but no sound came through.'
+              );
+              return;
+            }
             await onTakeRef.current({
               draftId,
               audio: new Blob(pieces, {
@@ -176,6 +196,7 @@ export function useRecorder(
               seconds: length,
               startedAt,
               cutShort: !asked,
+              silent: !heardAny,
             });
             await drafts.discard(draftId);
           } catch (e) {
@@ -195,14 +216,19 @@ export function useRecorder(
         meter.fftSize = 1024;
         context.createMediaStreamSource(stream).connect(meter);
         void context.resume().catch(() => undefined);
-        const samples = new Uint8Array(meter.fftSize);
+        const samples = new Float32Array(meter.fftSize);
         ticker = window.setInterval(() => {
-          meter.getByteTimeDomainData(samples);
-          const peak = samples.reduce(
-            (m, v) => Math.max(m, Math.abs(v - 128)),
-            0
-          );
-          setLevels((l) => [...l.slice(1 - LEVELS), Math.min(1, peak / 100)]);
+          // iOS can end the track without firing 'ended'
+          if (track.readyState === 'ended') return finish();
+          meter.getFloatTimeDomainData(samples);
+          const peak = samples.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+          const now = elapsed();
+          if (peak > DEAD) {
+            heardAt = now;
+            heardAny = true;
+          }
+          setUnheard(now - heardAt > DEAD_AFTER_S);
+          setLevels((l) => [...l.slice(1 - LEVELS), Math.min(1, peak * 1.3)]);
           setSeconds(Math.floor(elapsed()));
         }, 100);
 
@@ -233,5 +259,11 @@ export function useRecorder(
     };
   }, []);
 
-  return { status, seconds, levels, error, start, stop };
+  /** true just after a recording ends, while a stray second tap is likely */
+  const justEnded = useCallback(
+    () => performance.now() - endedAt.current < REST_MS,
+    []
+  );
+
+  return { status, seconds, levels, error, unheard, start, stop, justEnded };
 }

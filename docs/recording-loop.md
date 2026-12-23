@@ -74,6 +74,7 @@ computer.
 |---|---|
 | Recording may stop if the screen locks or she switches apps [6] | Keep the screen awake, save in pieces every two seconds, keep what was captured, and say plainly when it stopped. A test tone kept recording through a lock in the iOS 27.3 simulator; a real microphone is untested |
 | Voice Memos can't share straight into a web app [7] | Share, Save to Files, then pick it. Two extra steps |
+| The microphone can be on and send nothing (seen in the iOS 27.3 simulator) | After three seconds of pure silence, say so on the recording screen. Never save an empty take |
 | Phone mics are tuned for speech | Turn off echo, noise and volume processing, then check what the phone applied. Needs a real iPhone and a real fiddle |
 | Browser storage can be cleared [8] | Ask to keep it, use a Home Screen icon, and upload as soon as there is a connection |
 

@@ -33,6 +33,7 @@ function Recorder() {
   const [tunes, setTunes] = useState<TuneSummary[]>([]);
   const [kept, setKept] = useState<TuneSummary | null>(null);
   const [cutShort, setCutShort] = useState(false);
+  const [silent, setSilent] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const reload = useCallback(
@@ -45,7 +46,10 @@ function Recorder() {
   );
 
   const keep = useCallback(
-    async (take: Omit<Take, 'draftId' | 'cutShort'>, tunedTo?: string) => {
+    async (
+      take: Omit<Take, 'draftId' | 'cutShort' | 'silent'>,
+      tunedTo?: string
+    ) => {
       const ext = take.audio.type.includes('mp4') ? 'm4a' : 'webm';
       return repo.create({
         title: '',
@@ -68,6 +72,7 @@ function Recorder() {
   const rec = useRecorder(drafts, async (take) => {
     const saved = await keep(take, tuning);
     setCutShort(take.cutShort);
+    setSilent(take.silent);
     setKept(saved);
     void reload();
   });
@@ -136,7 +141,9 @@ function Recorder() {
   }, [openId, repo]);
 
   const again = () => {
+    if (rec.justEnded()) return;
     setKept(null);
+    setSilent(false);
     setCutShort(false);
     setMessage(null);
     if (openId) router.replace('/record');
@@ -167,7 +174,14 @@ function Recorder() {
             />
           ))}
         </svg>
-        <p className={styles.quiet}>Saving as you play. Keep this open.</p>
+        <p
+          role="status"
+          className={rec.unheard ? styles.unheard : styles.quiet}
+        >
+          {rec.unheard
+            ? 'We can’t hear anything. Stop, then check the microphone.'
+            : 'Saving as you play. Keep this open.'}
+        </p>
         <button className={styles.stop} onClick={rec.stop}>
           Stop
         </button>
@@ -181,8 +195,11 @@ function Recorder() {
         take={kept}
         others={tunes.filter((t) => t.id !== kept.id)}
         cutShort={cutShort}
+        silent={silent}
         again={again}
         later={() => {
+          if (rec.justEnded()) return;
+          setSilent(false);
           setKept(null);
           setCutShort(false);
           if (openId) router.push('/');
@@ -241,12 +258,21 @@ type KeptProps = {
   take: TuneSummary;
   others: TuneSummary[];
   cutShort: boolean;
+  silent: boolean;
   again: () => void;
   later: () => void;
   named: (id: string) => void;
 };
 
-function Kept({ take, others, cutShort, again, later, named }: KeptProps) {
+function Kept({
+  take,
+  others,
+  cutShort,
+  silent,
+  again,
+  later,
+  named,
+}: KeptProps) {
   const repo = getRepository();
   const [url, setUrl] = useState<string | null>(null);
   const [name, setName] = useState(take.title);
@@ -287,13 +313,21 @@ function Kept({ take, others, cutShort, again, later, named }: KeptProps) {
   return (
     <main className={styles.screen}>
       <header className={styles.keptHead}>
-        <h1>{cutShort ? 'It stopped early' : 'Got it'}</h1>
+        <h1>
+          {silent ? 'No sound' : cutShort ? 'It stopped early' : 'Got it'}
+        </h1>
         <span>
           {spokenTime(take.recordedAt ?? take.createdAt)},{' '}
           {formatDuration(take.durationSeconds)}
         </span>
       </header>
-      {cutShort && (
+      {silent && (
+        <p className={styles.problem}>
+          The microphone was on, but it sent only silence. Check it, then try
+          another take.
+        </p>
+      )}
+      {cutShort && !silent && (
         <p>
           The phone took the microphone away. Everything up to then is saved.
         </p>
