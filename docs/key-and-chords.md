@@ -120,6 +120,15 @@ so they aren't a fair test of it. The next marked recording will be.
 
 Following "Unknown 2" live, it still ends up with a third part that isn't there.
 
+## Tapping along
+
+On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat
+our own bars and parts (`marks.ts`). Each is moved by how late the person taps on the whole, then to the nearest running note, so
+a steady delay of more than about 0.06 s at jam speed can't be told from the next note along. One tap can stand for A A.
+
+**Copy marks** gives the raw times as text. They're the answer key for improving the parts: tune on some recordings, and keep
+others aside. Taps stay on the device, like the rest of a chart.
+
 ## What this rests on
 
 | Step | From |

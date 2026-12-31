@@ -316,15 +316,16 @@ export function findKey(l: Listened, choice?: LayoutChoice): Found {
   return found;
 }
 
+/** The keys, likeliest first, given where the bars and parts are. */
+export const keysFor = (l: Listened, layout: Layout, live = false) =>
+  rankKeys({
+    ...l,
+    endings: endingsOf(l.melody, l.pulse, layout, live),
+  });
+
 function keyAndBars(l: Listened, choice?: LayoutChoice): Found {
   const layout = layOut(l.melody, l.heard, l.pulse, choice);
-  return {
-    layout,
-    keys: rankKeys({
-      ...l,
-      endings: endingsOf(l.melody, l.pulse, layout, choice?.live),
-    }),
-  };
+  return { layout, keys: keysFor(l, layout, choice?.live) };
 }
 
 export function findChords(

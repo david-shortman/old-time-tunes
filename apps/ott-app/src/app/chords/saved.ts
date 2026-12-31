@@ -2,6 +2,7 @@ import type { OTTNote } from '@ot-tunes/notes';
 import type {
   ByHand,
   LayoutChoice,
+  Mark,
   ModalKey,
 } from '@old-time-tunes/ott-react-playback';
 
@@ -16,6 +17,8 @@ export type Changes = {
   key?: ModalKey;
   layout?: LayoutChoice;
   chords?: ByHand[];
+  /** tapped along: where bars and parts start */
+  marks?: Mark[];
 };
 export type Heard = { melody: OTTNote[]; heard: OTTNote[] };
 
@@ -30,7 +33,12 @@ export function readChanges(id: string): Changes {
 /** False when the device wouldn't keep it. */
 export function keepChanges(id: string, changes: Changes): boolean {
   const write = () => {
-    if (changes.key || changes.layout || changes.chords?.length)
+    if (
+      changes.key ||
+      changes.layout ||
+      changes.chords?.length ||
+      changes.marks?.length
+    )
       window.localStorage.setItem(CHANGES + id, JSON.stringify(changes));
     else window.localStorage.removeItem(CHANGES + id);
   };

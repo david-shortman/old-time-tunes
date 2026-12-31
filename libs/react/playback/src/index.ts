@@ -43,3 +43,5 @@ export { lookAhead } from './lib/look-ahead';
 export type { Ahead } from './lib/look-ahead';
 export { songSoFar, steady } from './lib/song-so-far';
 export type { Song, SongPart } from './lib/song-so-far';
+export { addMark, findKeyFromMarks, marksAsText } from './lib/marks';
+export type { Mark, MarkKind } from './lib/marks';

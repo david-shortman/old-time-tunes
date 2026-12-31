@@ -8,6 +8,7 @@ import {
   chordName,
   findChords,
   findKey,
+  findKeyFromMarks,
   keyName,
   listen,
   readKey,
@@ -23,6 +24,7 @@ import { stringsOf } from '../tune/how-its-played';
 import { BarLines } from './bar-lines';
 import { ChartView } from './chart-view';
 import { KeyCard } from './key-card';
+import { TapAlong } from './tap-along';
 import {
   keepChanges,
   keepHeard,
@@ -55,6 +57,7 @@ export function ChordsFor({ id }: { id: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [changes, setChanges] = useState<Changes>({});
   const [unkept, setUnkept] = useState(false);
+  const [tapping, setTapping] = useState(false);
   const listener = useListener();
   const { hear, ready } = listener;
   const stayAwake = useAwake();
@@ -135,10 +138,19 @@ export function ChordsFor({ id }: { id: string }) {
         : null,
     [notes]
   );
-  const found = useMemo(
+  const guessed = useMemo(
     () => (heard ? findKey(heard, changes.layout) : null),
     [heard, changes.layout]
   );
+  // what someone tapped beats what we worked out
+  const tapped = useMemo(
+    () =>
+      heard && guessed && changes.marks
+        ? findKeyFromMarks(heard, changes.marks, guessed.layout)
+        : null,
+    [heard, guessed, changes.marks]
+  );
+  const found = tapped ?? guessed;
   const told = useMemo(
     () => (tune && found ? toldKey(tune, found.keys) : null),
     [tune, found]
@@ -166,6 +178,18 @@ export function ChordsFor({ id }: { id: string }) {
         <p role="alert">{problem ?? 'That recording isn’t on this device.'}</p>
         <Link href="/chords">Choose another tune</Link>
       </main>
+    );
+
+  if (tapping && url)
+    return (
+      <TapAlong
+        title={tune.title || spokenTime(tune.recordedAt ?? tune.createdAt)}
+        link={`${window.location.origin}/tune?id=${id}`}
+        url={url}
+        marks={changes.marks ?? []}
+        onChange={(marks) => change({ marks })}
+        onDone={() => setTapping(false)}
+      />
     );
 
   const busy = listener.downloading || listener.listening !== null;
@@ -286,11 +310,34 @@ export function ChordsFor({ id }: { id: string }) {
               </button>
             </section>
           )}
-          <BarLines
-            layout={found.layout}
-            choice={changes.layout}
-            onChange={(layout) => change({ layout })}
-          />
+          {url && (
+            <section className={styles.card}>
+              <h2>
+                {tapped ? 'You tapped the parts' : 'Do the parts look off?'}
+              </h2>
+              <p>
+                {tapped
+                  ? 'The bars and parts above come from your taps.'
+                  : 'Play it back and tap where the bars and parts start. The chart follows what you tap.'}
+              </p>
+              <button
+                className={styles.outline}
+                onClick={() => {
+                  setTapping(true);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                {changes.marks?.length ? 'Tap some more' : 'Tap along'}
+              </button>
+            </section>
+          )}
+          {!tapped && (
+            <BarLines
+              layout={found.layout}
+              choice={changes.layout}
+              onChange={(layout) => change({ layout })}
+            />
+          )}
           <p className={styles.quiet}>
             What you change here stays on this device.{' '}
             <Link href={`/tune?id=${id}`}>Learn it note by note</Link>

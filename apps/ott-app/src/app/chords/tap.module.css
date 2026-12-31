@@ -1,0 +1,33 @@
+body:has(.tap) { background: var(--ground); }
+.tap { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 10px; padding: max(12px, env(safe-area-inset-top)) max(14px, calc(50vw - 260px)) max(12px, env(safe-area-inset-bottom)); background: var(--ground); color: var(--ink); font-size: 1.0625rem; -webkit-user-select: none; user-select: none; }
+.tap p { margin: 0; }
+.tap button { min-height: 48px; border: 2px solid var(--ink); border-radius: 12px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; padding: 0 14px; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tap button:disabled { opacity: 0.55; }
+.tap :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.tap header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.tap h1 { margin: 0; font-size: 1.15rem; line-height: 1.1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.line { display: grid; gap: 4px; }
+.track { position: relative; height: 34px; border-radius: 8px; background: var(--card); overflow: hidden; }
+.track i, .track b { position: absolute; top: 0; bottom: 0; }
+.track b { width: 3px; background: var(--ink); }
+.one { width: 1px; top: 60% !important; background: var(--play); }
+.part { padding-left: 3px; border-left: 3px solid var(--play); font-style: normal; font-weight: 800; font-size: 0.9rem; line-height: 1.2; }
+.line p { display: flex; justify-content: space-between; font-weight: 600; }
+.line span { color: var(--ink-soft); font-weight: 400; }
+
+.zones { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: 3fr 2fr; gap: 10px; }
+/* no waiting to see whether it's a double tap, or a scroll */
+.zones > .beat, .parts button { touch-action: none; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 20px; }
+.zones > .beat { border-color: var(--guess); background: var(--guess-soft); }
+.zones strong { font-family: var(--head); font-weight: 800; font-size: 2.2rem; line-height: 1; }
+.zones .beat span, .parts span { font-weight: 400; }
+.parts { display: grid; grid-template-columns: 1fr 1fr 0.55fr; gap: 10px; }
+.parts button { border-color: var(--play); background: var(--listen); }
+.zones > .lit, .parts .lit { background: var(--ink); color: var(--on-dark); }
+.cover { position: absolute; inset: 0; display: grid; align-content: center; gap: 14px; padding: 18px; border-radius: 20px; background: var(--card); text-align: center; overflow-y: auto; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.cover textarea { width: 100%; min-height: 110px; font: inherit; font-size: 1rem; padding: 10px; border: 2px solid var(--ink); border-radius: 10px; -webkit-user-select: text; user-select: text; }
+.tap footer { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.tap footer button { min-height: 58px; font-size: 1.1rem; }
+.tap .play { background: var(--play); border-color: var(--play); color: var(--on-dark); }
