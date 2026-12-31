@@ -1,5 +1,5 @@
 /** Following a tune while it's still being played: where it is now, and what's likely to come next. */
-import { nextPart, type Layout } from './bars';
+import { countOf, nextPart, type Layout } from './bars';
 import {
   sameChord,
   type Chart,
@@ -45,6 +45,11 @@ export function lookAhead(
   const at = pulseAt(pulse, seconds);
   const size = layout.barLength / chart.halves;
   const { sections } = layout;
+  const count = countOf(layout.barLength);
+  /** beats into a player's bar, counting from where the part starts */
+  const beatFrom = (from: number) =>
+    Math.floor((((at - from) / count.beat) % count.beats) + count.beats) %
+    count.beats;
   const partOf = (label: string) =>
     chart.parts.findIndex((p) => p.label === label);
   const lengthOf = (label: string) =>
@@ -76,14 +81,13 @@ export function lookAhead(
     let next: Ahead['next'] = null;
     for (let k = i + 1; k < 2 * half && !next; k++)
       if (!sameChord(guess(k), chord))
-        next = { chord: guess(k), beats: (start + k * size - at) / 2 };
-    const into = (at - start) % layout.barLength;
+        next = { chord: guess(k), beats: (start + k * size - at) / count.beat };
     return {
       place: { part, cell: offset + i },
       chord,
       next,
       known: false,
-      beat: Math.floor(into / 2),
+      beat: beatFrom(start),
     };
   }
 
@@ -133,10 +137,7 @@ export function lookAhead(
   const past = turn < 0 && at >= end();
   if (past) turn = turns.length - 1;
   const bar = turns[turn] ?? { from: layout.firstBar, label: '' };
-  const intoBar =
-    (((at - bar.from) % layout.barLength) + layout.barLength) %
-    layout.barLength;
-  const beat = Math.floor(intoBar / 2);
+  const beat = beatFrom(bar.from);
   if (turn < 0)
     return { place: null, chord: null, next: null, known: false, beat };
 
@@ -165,7 +166,7 @@ export function lookAhead(
       if (c < ahead.length) {
         next = {
           chord: ahead[c].chord,
-          beats: Math.max(0, (turns[t].from + c * size - at) / 2),
+          beats: Math.max(0, (turns[t].from + c * size - at) / count.beat),
         };
         break;
       }

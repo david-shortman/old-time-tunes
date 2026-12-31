@@ -120,19 +120,20 @@ so they aren't a fair test of it. The next marked recording will be.
 
 Following "Unknown 2" live, it still ends up with a third part that isn't there.
 
-### First fair test
+### A test that wasn't as good as it looked
 
-A tune nobody had looked at before, recorded live at a jam on 2026-12-31 while David tapped 53 "ones" and 6 part starts. The finder ran
-on the sound alone.
+A tune nobody had looked at, recorded live at a jam on 2026-12-31 while David tapped 53 "ones" and 6 part starts. The first run found
+all six within half a second. **That was luck.** With the notes nudged by up to 2 ms, the same code got them in none of 20 tries: it
+was a near tie between two starting points three seconds apart, held back by a margin meant to keep the live screen steady. Finished
+recordings now use a smaller one, and it's right in 19 of 20. That was tuned on this tune, so it isn't a fair test any more.
+
+**So: nudge the notes and run it 20 times before believing any one result.**
 
 | Part starts, David | 16.0 | 34.7 | 54.0 | 72.2 | 91.0 | 109.9 |
 |---|---|---|---|---|---|---|
-| Found | 16.4 | 35.1 | 53.8 | 72.7 | 91.4 | 110.2 |
+| Found, now | 16.4 | 35.1 | 53.8 | 72.7 | 91.4 | 110.2 |
 
-- **All six within half a second,** and the parts swap in the same order. Ours are named the other way round, because listening began
-  in his B.
-- **He counts bars twice as long:** a "one" every 2.34 s, where we draw a line every 1.17 s. So his eight-bar part is our part played
-  twice.
+- **He counts 4/4:** a "one" every 2.34 s, where our bars were 1.17. The chart and the live screen now count his way (`countOf`).
 - **The lines are about 0.4 s after his taps, all the way through.** That's either us being a beat late or the phone's recording
   starting later than its clock. Tapping the same tune on playback would tell which.
 

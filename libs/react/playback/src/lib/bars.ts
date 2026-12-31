@@ -141,6 +141,24 @@ export type Layout = {
   /** the parts in the order they're played, covering every bar. One unlabelled section if we can't tell. */
   sections: Section[];
 };
+/**
+ * How a player counts it. A reel's eight running notes are only half a bar of 4/4: the foot comes down every four, and
+ * a bar is sixteen. (A player tapped along to a jam, December 2026: a "one" every 2.34 s, where our bars were 1.17.)
+ */
+export type Count = {
+  /** running notes to a beat, and beats to a bar */
+  beat: number;
+  beats: number;
+  /** how many of our bars make one of theirs */
+  group: number;
+};
+export const countOf = (barLength: number): Count =>
+  barLength === 8
+    ? { beat: 4, beats: 4, group: 2 }
+    : barLength % 8 === 0
+    ? { beat: 4, beats: barLength / 4, group: 1 }
+    : { beat: 2, beats: barLength / 2, group: 1 };
+
 export type LayoutChoice = {
   barLength?: number;
   firstBar?: number;
@@ -362,6 +380,11 @@ function cut(
 const STAY = 0.25;
 /** How much better the repeats have to match before believing the tune was joined partway through. */
 const JOINED_LATE = 0.07;
+/**
+ * With the whole recording to go on there's nothing to hold steady, so the better answer wins, near enough.
+ * Not in a waltz, where the made-up ones start wrong without the bigger margin and we have no real one to check.
+ */
+const HEARD_IT_ALL = 0.02;
 const AT_REST = 0.06;
 
 /** How old-time tunes usually go, from wherever the listening began. */
@@ -583,7 +606,10 @@ export function layOut(
         : was;
     const better = tries.reduce((a, t) => (worth(t) > worth(a) ? t : a), now);
     if (!worth(better)) return was;
-    return worth(better) > worth(now) + JOINED_LATE ? better : now;
+    return worth(better) >
+      worth(now) + (choice.live || bar !== 8 ? JOINED_LATE : HEARD_IT_ALL)
+      ? better
+      : now;
   }
 
   const sections: Section[] = [];

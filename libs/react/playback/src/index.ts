@@ -38,6 +38,7 @@ export {
   sameChord,
 } from './lib/chord-chart';
 export type { ByHand, Cell, Chart, ChartPart, Chord } from './lib/chord-chart';
+export { countOf } from './lib/bars';
 export type { Layout, LayoutChoice } from './lib/bars';
 export { lookAhead } from './lib/look-ahead';
 export type { Ahead } from './lib/look-ahead';
@@ -45,3 +46,5 @@ export { songSoFar, steady } from './lib/song-so-far';
 export type { Song, SongPart } from './lib/song-so-far';
 export { addMark, findKeyFromMarks, marksAsText } from './lib/marks';
 export type { Mark, MarkKind } from './lib/marks';
+export { Follower } from './lib/follower';
+export type { Understood } from './lib/follower';

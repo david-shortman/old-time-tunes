@@ -28,7 +28,8 @@ export function songSoFar(
   chart: Chart,
   place: Ahead['place']
 ): Song {
-  const { halves } = chart;
+  const { perBar } = chart;
+  const usual = (USUAL * chart.halves) / perBar;
   const order: string[] = [];
   const times = new Map<string, number>();
   /** what to call each of the chart's parts, when that's not its own label */
@@ -57,18 +58,18 @@ export function songSoFar(
   const parts = chart.parts.flatMap((part, p): SongPart[] => {
     const label = names.get(part.label);
     if (label === null || label === undefined) return [];
-    const count = Math.max(USUAL, Math.ceil(part.cells.length / halves));
+    const count = Math.max(usual, Math.ceil(part.cells.length / perBar));
     return [
       {
         label,
         bars: Array.from({ length: count }, (_, b) => {
-          const bar = part.cells.slice(b * halves, (b + 1) * halves);
+          const bar = part.cells.slice(b * perBar, (b + 1) * perBar);
           return bar.length ? bar : null;
         }),
         settled: PART.test(part.label) && (times.get(label) ?? 0) > 1,
         now:
           place?.part === p
-            ? Math.min(count - 1, Math.floor(place.cell / halves))
+            ? Math.min(count - 1, Math.floor(place.cell / perBar))
             : null,
       },
     ];

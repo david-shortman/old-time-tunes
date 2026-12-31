@@ -2,10 +2,10 @@ import type { LayoutChoice } from '@old-time-tunes/ott-react-playback';
 import styles from './chords.module.css';
 
 const LENGTHS = [
-  { barLength: 4, label: '2 beats' },
-  { barLength: 6, label: '3 beats' },
   { barLength: 8, label: '4 beats' },
-  { barLength: 16, label: '8 beats' },
+  { barLength: 6, label: '3 beats' },
+  { barLength: 4, label: 'Half as long' },
+  { barLength: 32, label: 'Twice as long' },
 ];
 
 type Props = {

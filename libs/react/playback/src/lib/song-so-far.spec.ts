@@ -20,8 +20,8 @@ describe('songSoFar', () => {
     const [early, later] = [at(into(0, 3)), at(into(0, 6))];
     expect(early.parts).toHaveLength(1);
     expect(early.parts[0].label).toBe('A');
-    expect(early.parts[0].bars).toHaveLength(8);
-    expect(heard(early.parts[0].bars)).toBeLessThan(5);
+    expect(early.parts[0].bars).toHaveLength(4);
+    expect(heard(early.parts[0].bars)).toBeLessThan(3);
     expect(heard(later.parts[0].bars)).toBeGreaterThan(
       heard(early.parts[0].bars)
     );
@@ -34,21 +34,22 @@ describe('songSoFar', () => {
       ['A', true],
       ['B', false],
     ]);
-    expect(heard(parts[0].bars)).toBe(8);
-    expect(heard(parts[1].bars)).toBeGreaterThan(2);
-    expect(heard(parts[1].bars)).toBeLessThan(7);
+    expect(heard(parts[0].bars)).toBe(4);
+    expect(heard(parts[1].bars)).toBeGreaterThan(0);
+    expect(heard(parts[1].bars)).toBeLessThan(4);
   });
 
   it('has the whole song by the end', () => {
     const { parts, order } = at(Infinity);
     expect(order.join('')).toBe('AABBAABB');
-    expect(parts.every((p) => p.settled && heard(p.bars) === 8)).toBe(true);
+    expect(parts.every((p) => p.settled && heard(p.bars) === 4)).toBe(true);
   });
 });
 
 describe('steady', () => {
   const chart = (root: number, start = 0): Chart => ({
     halves: 2,
+    perBar: 4,
     parts: [
       {
         label: 'A',

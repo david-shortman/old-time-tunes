@@ -4,6 +4,7 @@
  */
 import type { OTTNote } from '@ot-tunes/notes';
 import {
+  countOf,
   endingsOf,
   followPulse,
   layOut,
@@ -34,8 +35,10 @@ export type Cell = {
 };
 export type ChartPart = { label: string; cells: Cell[] };
 export type Chart = {
-  /** chords in a bar: 2, or 1 in three-time */
+  /** chords in one of our bars: 2, or 1 in three-time */
   halves: number;
+  /** chords in a bar as a player counts it */
+  perBar: number;
   /** each different part once */
   parts: ChartPart[];
   /** the parts as they were played. Times are in seconds, one for each half bar and one more for the end. */
@@ -405,7 +408,12 @@ export function findChords(
           byHand: true,
         };
     }
-  return { halves, parts, played };
+  return {
+    halves,
+    perBar: halves * countOf(layout.barLength).group,
+    parts,
+    played,
+  };
 }
 
 /** Where the playing is: which time through, and which half bar of it. Null before it starts and after it ends. */

@@ -55,6 +55,14 @@ describe('following a tune as it is played', () => {
     expect(right / second.length).toBeGreaterThan(0.85);
   });
 
+  it('counts four beats to a bar, the way a player does', () => {
+    const start = tune.parts[4].start; // two of our bars make one of theirs
+    const beats = [0, 1, 2, 3].map(
+      (b) => at(start + 2.6 + (b + 0.5) * 0.65).beat
+    );
+    expect(beats).toEqual([0, 1, 2, 3]);
+  });
+
   it('does not claim to know a part it is hearing for the first time', () => {
     expect(at(tune.parts[0].start + 8).known).toBe(false);
     expect(at(tune.parts[2].start + 8).known).toBe(false);

@@ -25,10 +25,13 @@ type Props = {
 };
 
 /** The bars of one part. The last can be short, in a crooked tune. */
-const barsOf = (cells: Cell[], halves: number) =>
-  Array.from({ length: Math.ceil(cells.length / halves) }, (_, i) =>
-    cells.slice(i * halves, (i + 1) * halves)
+const barsOf = (cells: Cell[], perBar: number) =>
+  Array.from({ length: Math.ceil(cells.length / perBar) }, (_, i) =>
+    cells.slice(i * perBar, (i + 1) * perBar)
   );
+/** The chords of a bar as you'd write them: once each time it changes. */
+const changesIn = (bar: Cell[]) =>
+  bar.filter((c, i) => !i || !sameChord(c.chord, bar[i - 1].chord));
 const oneChord = (bar: Cell[]) =>
   bar.every((c) => sameChord(c.chord, bar[0].chord));
 
@@ -38,7 +41,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
   const [now, setNow] = useState<ReturnType<typeof placeAt>>(null);
   const [open, setOpen] = useState<{ part: number; bar: number } | null>(null);
   const [split, setSplit] = useState(false);
-  const { halves, parts, played } = chart;
+  const { perBar, parts, played } = chart;
   const name = (c: Chord) => chordName(tuneKey, c);
 
   // where the sound has got to, every frame while it plays
@@ -62,7 +65,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
   }, [playing, follow]);
 
   const nowPart = now ? played[now.turn].part : -1;
-  const nowBar = now ? Math.floor(now.cell / halves) : -1;
+  const nowBar = now ? Math.floor(now.cell / perBar) : -1;
   const current = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (playing && !open)
@@ -106,7 +109,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
 
   const playFrom = (part: number, bar: number) => {
     if (!audio.current) return;
-    audio.current.currentTime = spans(part, bar * halves)[0][0];
+    audio.current.currentTime = spans(part, bar * perBar)[0][0];
     void audio.current.play().catch(() => undefined);
   };
 
@@ -120,8 +123,8 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
       : `${label} part`;
 
   const editor = (part: number, bar: number) => {
-    const cells = barsOf(parts[part].cells, halves)[bar];
-    const first = bar * halves;
+    const cells = barsOf(parts[part].cells, perBar)[bar];
+    const first = bar * perBar;
     const all = cells.map((_, i) => first + i);
     const apart = cells.length > 1 && (split || !oneChord(cells));
     const choices = (ids: number[], cell: Cell, label: string) => {
@@ -173,12 +176,17 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
           </p>
         )}
         {apart ? (
-          cells.map((c, i) => (
-            <Fragment key={i}>
-              <p>{i ? 'Second half' : 'First half'}</p>
-              {choices([first + i], c, i ? 'Second half' : 'First half')}
-            </Fragment>
-          ))
+          [0, 1].map((h) => {
+            const half = Math.ceil(cells.length / 2);
+            const ids = all.slice(h * half, (h + 1) * half);
+            const label = h ? 'Second half' : 'First half';
+            return (
+              <Fragment key={label}>
+                <p>{label}</p>
+                {choices(ids, cells[h * half], label)}
+              </Fragment>
+            );
+          })
         ) : (
           <>{choices(all, cells[0], 'The whole bar')}</>
         )}
@@ -244,7 +252,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
         </div>
       )}
       {parts.map((part, p) => {
-        const bars = barsOf(part.cells, halves);
+        const bars = barsOf(part.cells, perBar);
         const turns = played
           .map((t, i) => ({ ...t, i }))
           .filter((t) => t.part === p);
@@ -266,7 +274,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
             <div className={styles.bars}>
               {bars.map((bar, b) => {
                 const here = p === nowPart && b === nowBar;
-                const chords = oneChord(bar) ? [bar[0]] : bar;
+                const chords = changesIn(bar);
                 const lastOfRow =
                   b % ACROSS === ACROSS - 1 || b === bars.length - 1;
                 const inRow =

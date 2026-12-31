@@ -30,6 +30,7 @@ body:has(.live) { background: var(--play); }
 .bars .here { border: 3px solid var(--ink); outline: 3px solid var(--guess); }
 .bars b { font-weight: 800; }
 .bars b:not(:only-child) { font-size: 0.72em; }
+.bars b:first-child:nth-last-child(n + 3), .bars b:first-child:nth-last-child(n + 3) ~ b { font-size: 0.5em; }
 .legend { font-size: 0.95rem; }
 
 .live footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

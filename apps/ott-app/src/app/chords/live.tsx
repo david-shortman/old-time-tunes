@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   chordName,
+  countOf,
   howSure,
   keyName,
   sameChord,
@@ -37,7 +38,7 @@ export function FollowLive({ onStop }: { onStop: () => void }) {
       songSoFar(understood.layout, understood.chart, ahead?.place ?? null),
     [understood, ahead?.place]
   );
-  const beats = understood ? Math.ceil(understood.layout.barLength / 2) : 4;
+  const beats = understood ? countOf(understood.layout.barLength).beats : 4;
   const wait = ahead?.next ? Math.ceil(ahead.next.beats) : 0;
   // however sure it sounds, a key heard for a few seconds isn't settled
   const settled =
@@ -120,11 +121,9 @@ export function FollowLive({ onStop }: { onStop: () => void }) {
             <div className={styles.bars}>
               {part.bars.map((bar, b) => {
                 const now = part.now === b;
-                const [one] = bar ?? [];
-                const shown =
-                  bar && bar.every((c) => sameChord(c.chord, one.chord))
-                    ? [one]
-                    : bar ?? [];
+                const shown = (bar ?? []).filter(
+                  (c, i, all) => !i || !sameChord(c.chord, all[i - 1].chord)
+                );
                 return (
                   <span
                     key={b}
