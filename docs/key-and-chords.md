@@ -199,21 +199,55 @@ if live, against the parts found from the whole recording:
 
 The other recordings didn't change.
 
-**Chords, the first check against real charts.** [Snake River Reel](https://thesession.org/tunes/12995) and
-[Big Sciota](https://thesession.org/tunes/28141) from The Session, allowing the chart to be up to a bar out, which flatters us:
+**Chords.** Checked against the chart from [the composer's local dance group](https://childgrove.org/images/pdf/Snake_River_Reel2.pdf),
+the chords were no better than playing D throughout. See the next section for what came of that.
 
-| | Right | Always playing the home chord |
+(An earlier version of this page used charts from The Session. Its data [may not be processed with AI language
+tools](https://github.com/adactio/TheSession-data/blob/main/LICENSE.md), which is how this page was written, so those numbers are gone.)
+
+## What two small trained networks changed
+
+Everything above works from rules. Two things rules couldn't do were tell where a part *begins* (a tune that goes round matches itself
+equally well from any note) and know what chords people really put under a melody. Both are learned now, by two small networks
+(`tune-sense.ts`, 148 KB together, run in the browser with no library).
+
+**Learned from:** the [Nottingham Music Database](https://abc.sourceforge.net/NMD/), about 900 written folk tunes with chords, 1,730 parts of eight
+bars. Not its Ashover set, whose rights are held separately. It is offered for download with no license stated, so ask before
+selling anything built on it. The tunes themselves aren't in this repository. Each was roughened on the way in: notes missed, wrong notes, others playing along, a guitar
+or none, half the part unheard. Versions of one tune were kept on the same side of every split.
+
+**Chords, on tunes the network never saw, through the app's own code:**
+
+| Half bars right | Rules | Now |
 |---|---|---|
-| Snake River Reel | 64% | 63% |
-| Big Sciota | 60% | 44% |
+| Tune alone | 66% | 78% |
+| With a quiet guitar | 76% | 90% |
+| With a clear guitar | 79% | 92% |
 
-**So on Snake River Reel the chords are worth nothing yet.** Its B part goes C G, D, and we never say C. C natural is 0 to 3% of the notes
-heard at the places the chart has a C chord, and the guitar's bass, which we trust most, hardly registers. The band was in tune, within 13 cents
-on every recording that night. Looser settings can't find a chord that isn't in the notes.
+The guitar is a simulated one, much like the one it trained with, so a real one will do worse. When the app says it's sure it is right 85 to 95% of the time.
+Published results for chords from melody on this collection run from about 58 to 84%.
 
-**What might:** the written melody, slid along the recording, fits its own tune best of six in both recordings tried, and Big Sciota's B part
-lands on it every time round. The margin is small (7.0 against 6.1 for the next tune), and two is not many. But a tune that's
-recognized could bring its known chords with it.
+**Where parts begin, against David's taps** (never used in training; eight runs of each recording with the notes shaken by 2 ms):
+
+| Within 0.35 s | Rules | Now |
+|---|---|---|
+| 3:34 | 33% | 83% |
+| 3:45 | 80% | 90% |
+| 3:54 | 0% | 100% |
+| 4:01, crooked (not used there) | 46% | 46% |
+| Unknown 2 | 38% | 71% |
+| Unknown 1 | 0% | 0% |
+| **Average** | **33%** | **65%** |
+
+The first version of this looked better than it was: one training run in two put 3:34 a bar out. It needed to see more of the tune on either side. How sure it must be before it moves the bars was set
+with these recordings in view, though anything from 0.7 to 5 gives the same average.
+
+**One real tune's chords.** Snake River Reel's A part, from the 4:15 AM recording, against the composer's group's chart: 72% of half bars right,
+where the rules got 53% and playing D throughout gets 56%. That's the average of eight runs with the notes shaken by 2 ms. They ranged from 6 of 16
+to all 16, so it still hangs too much on small differences in timing. One part of one tune, too.
+The B part played that night isn't the one on the chart (it climbs from D where the chart comes down from C), so it can't be scored.
+
+**Not better:** our made-up tunes. They're random notes that suit a chord, and don't begin and end the way tunes do. Chords there are about where they were, a little lower with a guitar.
 
 ## Tapping along
 

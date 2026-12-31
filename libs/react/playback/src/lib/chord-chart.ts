@@ -22,6 +22,13 @@ import {
   type ModalKey,
   type ModeName,
 } from './modal-keys';
+import {
+  LOOKS_BACK,
+  LOOKS_ON,
+  chordsUnder,
+  softmax,
+  startsAt,
+} from './tune-sense';
 
 export type Chord = { root: number; minor: boolean };
 export type Cell = {
@@ -116,6 +123,148 @@ const TUNING = {
   sure: 1.6,
 };
 
+/** How the trained networks are listened to. */
+const SENSE = {
+  /** the furthest it may move the bars, in running notes: a bar and a half */
+  furthest: 12,
+  /** how much likelier the new place has to be, as a power of e */
+  plainly: 5,
+  /** live, the bars stay where they are unless another place is this much likelier again */
+  stay: 1.5,
+  /** seconds of quiet that mean someone then started a tune, and how much likelier that makes the top of it */
+  quiet: 0.4,
+  fromTheTop: 4,
+  /** strings beside the tune, against the tune itself */
+  others: 0.5,
+  /** the rules above, against what the network says */
+  rules: 0.2,
+  /** changing chord, on the bar line and off it. It has learned most of this already. */
+  change: 0.1,
+  midBar: 0.8,
+  sure: 1.1,
+};
+
+/** How much of each running note each of the twelve notes sounded for, counting up from home. */
+function sounding(
+  notes: ReadonlyArray<OTTNote>,
+  pulse: number[],
+  tonic: number,
+  loudness: (n: OTTNote) => number
+): number[][] {
+  const rows = pulse.map(() => new Array<number>(12).fill(0));
+  let first = 0;
+  for (const n of [...notes].sort(
+    (a, b) => a.startTimeSeconds - b.startTimeSeconds
+  )) {
+    const end = n.startTimeSeconds + n.durationSeconds;
+    while (first < pulse.length - 2 && pulse[first + 1] <= n.startTimeSeconds)
+      first++;
+    for (let i = first; i < pulse.length - 1 && pulse[i] < end; i++) {
+      const overlap =
+        Math.min(end, pulse[i + 1]) - Math.max(n.startTimeSeconds, pulse[i]);
+      if (overlap > 0)
+        rows[i][pitchClass(n.pitchMidi - tonic)] +=
+          (overlap / (pulse[i + 1] - pulse[i])) * loudness(n);
+    }
+  }
+  return rows;
+}
+
+/** The same stretch of several times through, averaged. Nothing where nobody has played yet. */
+function pooled(rows: number[][], from: number[], length: number): number[][] {
+  return Array.from({ length }, (_, i) => {
+    const heard = from.map((f) => rows[f + i]).filter(Boolean);
+    return Array.from(
+      { length: 12 },
+      (__, p) =>
+        heard.reduce((sum, row) => sum + row[p], 0) / (heard.length || 1)
+    );
+  });
+}
+
+function moved(layout: Layout, by: number): Layout {
+  const { barLength } = layout;
+  const firstBar = layout.firstBar + by;
+  const parts = layout.sections.filter((s) => s.label !== 'Start');
+  const sections = parts.map((s, i) => ({
+    ...s,
+    from: s.from + by,
+    length: i === parts.length - 1 ? Math.max(barLength, s.length) : s.length,
+  }));
+  const before = Math.floor(firstBar / barLength) * barLength;
+  if (before > 0)
+    sections.unshift({
+      label: 'Start',
+      from: firstBar - before,
+      length: before,
+    });
+  return { ...layout, firstBar, sections };
+}
+
+/**
+ * Repeats say how long a part is, but not where it begins: a tune that goes round matches itself just as well from any
+ * note. What does say is how tunes start and end, which the network has learned.
+ */
+function startsRight(
+  l: Listened,
+  { layout, keys }: Found,
+  choice?: LayoutChoice
+): Found {
+  const whole = layout.sections.filter(
+    (s) =>
+      /^[A-Z]$/.test(s.label) &&
+      Math.abs(s.length - 64) <= 3 &&
+      s.from + 64 <= l.pulse.length
+  );
+  const turns = layout.sections.filter((s) => /^[A-Z]$/.test(s.label));
+  // a crooked part was found by its length, and the network only knows straight ones
+  const bent = turns
+    .slice(0, -1)
+    .filter((s) => Math.abs(s.length - 64) > 3).length;
+  if (
+    layout.barLength !== 8 ||
+    layout.phrase ||
+    !whole.length ||
+    bent > turns.length * 0.3
+  )
+    return { layout, keys };
+  const rows = sounding(l.melody, l.pulse, keys[0].key.tonic, () => 1);
+  const { furthest } = SENSE;
+  const moves = Array.from(
+    { length: 2 * furthest + 1 },
+    (_, i) => i - furthest
+  );
+  const back = LOOKS_BACK + furthest;
+  const likely = moves.map(() => 0);
+  for (const label of new Set(whole.map((s) => s.label))) {
+    const from = whole
+      .filter((s) => s.label === label)
+      .map((s) => s.from - back);
+    const score = startsAt(
+      pooled(rows, from, back + 64 + LOOKS_ON + furthest),
+      moves.map((m) => back + m)
+    );
+    softmax(score).forEach(
+      (p, i) => (likely[i] += Math.sqrt(from.length) * Math.log(p + 1e-3))
+    );
+  }
+  const { before } = choice ?? {};
+  // quiet, then a tune: they'll have begun at the beginning, give or take a pickup
+  if (l.quiet >= SENSE.quiet && layout.firstBar <= 4)
+    likely[furthest] += SENSE.fromTheTop;
+  moves.forEach((m, i) => {
+    const at = l.pulse[layout.firstBar + m];
+    if (at === undefined) likely[i] = -Infinity;
+    else if (before && Math.abs(at - before.seconds) < 0.1)
+      likely[i] += SENSE.stay;
+  });
+  const best = likely.indexOf(Math.max(...likely));
+  if (!moves[best] || likely[best] - likely[furthest] < SENSE.plainly)
+    return { layout, keys };
+  const then = moved(layout, moves[best]);
+  return { layout: then, keys: keysFor(l, then, choice?.live) };
+}
+
 /** How strongly each pitch sounds during each half bar, and in the bass. */
 type Sound = { all: number[]; bass: number[] };
 
@@ -205,16 +354,32 @@ function chordsFor(
   sounds: Sound[],
   key: ModalKey,
   halves: number,
-  finished: boolean
+  finished: boolean,
+  /** what the network makes of each half bar, if it has an opinion */
+  sense?: number[][]
 ): Cell[] {
   const chords = chordsIn(key);
-  const costs = USUAL[key.mode].map(([, , cost]) => cost * TUNING.usual);
+  // the network has learned what's usual, and how parts begin and end
+  const costs = sense
+    ? chords.map(() => 0)
+    : USUAL[key.mode].map(([, , cost]) => cost * TUNING.usual);
+  const { change, midBar } = sense ? SENSE : TUNING;
+  const [notHome, notHomeAtEnd] = sense
+    ? [0, 0]
+    : [TUNING.notHome, TUNING.notHomeAtEnd];
   const n = sounds.length;
-  const own = sounds.map((s) => chords.map((c) => fit(s, c, key)));
+  const own = sounds.map((s, i) =>
+    chords.map((c) =>
+      sense
+        ? Math.log(
+            sense[i][pitchClass(c.root - key.tonic) + (c.minor ? 12 : 0)] + 1e-4
+          ) +
+          SENSE.rules * fit(s, c, key)
+        : fit(s, c, key)
+    )
+  );
   const move = (from: number, to: number, at: number) =>
-    from === to
-      ? 0
-      : -(TUNING.change + costs[to] + (at % halves ? TUNING.midBar : 0));
+    from === to ? 0 : -(change + costs[to] + (at % halves ? midBar : 0));
   // best score of any path arriving at, and leaving from, each chord in each place
   const before = own.map((row) => row.map(() => 0));
   const after = own.map((row) => row.map(() => 0));
@@ -227,7 +392,7 @@ function chordsFor(
             )
           )
         : c
-        ? -(TUNING.notHome + costs[c])
+        ? -(notHome + costs[c])
         : 0;
     });
   for (let i = n - 1; i >= 0; i--)
@@ -240,7 +405,7 @@ function chordsFor(
               )
             )
           : c && finished
-          ? -TUNING.notHomeAtEnd
+          ? -notHomeAtEnd
           : 0;
     });
   return sounds.map((_, i) => {
@@ -249,7 +414,8 @@ function chordsFor(
     return {
       chord: chords[order[0]],
       other: chords[order[1]],
-      sure: total[order[0]] - total[order[1]] > TUNING.sure,
+      sure:
+        total[order[0]] - total[order[1]] > (sense ? SENSE.sure : TUNING.sure),
     };
   });
 }
@@ -260,6 +426,8 @@ export type Listened = {
   pulse: number[];
   /** running notes in a phrase, for a tune that's crooked all through */
   phrase: number | null;
+  /** seconds with nothing sounding before the first note */
+  quiet: number;
 };
 
 /** The slow, unchanging half of the work. Notes outside the tune, such as talking, are left out. */
@@ -291,7 +459,11 @@ export function listen(
       pulse = followPulse(tune, heard, (step * phrase) / 4 / beats);
     phrase = beats * 4;
   }
-  return { melody: tune, heard, pulse, phrase };
+  const quiet = everything.reduce(
+    (first, n) => Math.min(first, n.startTimeSeconds),
+    tune[0]?.startTimeSeconds ?? 0
+  );
+  return { melody: tune, heard, pulse, phrase, quiet };
 }
 
 /** Fewest notes worth guessing from. */
@@ -317,6 +489,11 @@ function changes({ parts, halves }: Chart) {
  * middle of nearly every bar, so if moving the lines puts that right, they're moved.
  */
 export function findKey(l: Listened, choice?: LayoutChoice): Found {
+  const found = byRepeats(l, choice);
+  return choice?.firstBar === undefined ? startsRight(l, found, choice) : found;
+}
+
+function byRepeats(l: Listened, choice?: LayoutChoice): Found {
   const found = keyAndBars(l, choice);
   const { barLength, firstBar } = found.layout;
   if (choice?.firstBar !== undefined || barLength % 4) return found;
@@ -350,7 +527,7 @@ function keyAndBars(l: Listened, choice?: LayoutChoice): Found {
 }
 
 export function findChords(
-  { melody, heard, pulse }: Omit<Listened, 'phrase'>,
+  { melody, heard, pulse }: Omit<Listened, 'phrase' | 'quiet'>,
   layout: Layout,
   key: ModalKey,
   byHand: ReadonlyArray<ByHand> = [],
@@ -381,6 +558,34 @@ export function findChords(
     times.slice(1).map((end, i): [number, number] => [times[i], end])
   );
   const flat = soundIn(melody, heard, sounds.flat(), step);
+  // the network knows parts of eight bars that go straight
+  const straight = layout.barLength === 8 && !layout.phrase;
+  const tune = sounding(melody, pulse, key.tonic, () => 1);
+  const others = sounding(heard, pulse, key.tonic, (n) =>
+    n.pitchMidi >= 53 ? n.amplitude : 0
+  );
+  const all = tune.map((row, i) =>
+    row.map((w, p) => w + SENSE.others * others[i][p])
+  );
+  const low = sounding(heard, pulse, key.tonic, (n) =>
+    n.pitchMidi < 53 ? n.amplitude : 0
+  );
+  const senseOf = (label: string, cells: number) => {
+    if (!straight || !/^[A-Z]$/.test(label) || cells > 17) return undefined;
+    const from = layout.sections
+      .filter((s) => s.label === label)
+      .map((s) => s.from);
+    const deep = pooled(low, from, 68);
+    const said = chordsUnder(
+      pooled(all, from, 68).slice(0, cells > 16 ? 68 : 64),
+      Array.from({ length: 17 }, (_, i) =>
+        Array.from({ length: 12 }, (__, p) =>
+          deep.slice(i * 4, i * 4 + 4).reduce((sum, row) => sum + row[p], 0)
+        )
+      )
+    );
+    return said.slice(0, cells);
+  };
   const parts = labels.map((label, part): ChartPart => {
     // every time through adds what it knows
     const length = Math.max(
@@ -410,7 +615,13 @@ export function findChords(
     });
     return {
       label,
-      cells: chordsFor(together, key, halves, !live || label.length === 1),
+      cells: chordsFor(
+        together,
+        key,
+        halves,
+        !live || label.length === 1,
+        senseOf(label, length)
+      ),
     };
   });
 
