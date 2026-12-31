@@ -1,0 +1,27 @@
+body:has(.live) { background: var(--play); }
+.live { position: fixed; inset: 0; z-index: 10; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding: max(20px, env(safe-area-inset-top)) max(16px, calc(50vw - 260px)) max(16px, env(safe-area-inset-bottom)); background: var(--play); color: var(--on-dark); font-size: 1.0625rem; }
+.live p { margin: 0; }
+.live header { display: grid; gap: 6px; }
+.live header p[role='status'] { min-height: 3em; }
+.key { font-family: var(--head); font-weight: 800; font-size: 1.7rem; line-height: 1.1; }
+/* yellow is our guess, here as everywhere; from memory it's plain */
+.guess, .known { flex: 1; min-height: 210px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; border-radius: 24px; color: var(--ink); text-align: center; }
+.guess { background: var(--guess); }
+.known { background: var(--card); }
+/* legible from a chair away */
+.guess strong, .known strong { font-family: var(--head); font-weight: 800; font-size: clamp(5rem, 30vw, 10rem); line-height: 1; white-space: nowrap; }
+.guess p, .known p { font-size: 1.6rem; font-weight: 700; }
+.beats { display: flex; gap: 12px; }
+.beats i { width: 14px; height: 14px; border: 2px solid var(--ink); border-radius: 50%; }
+.beats .on { background: var(--ink); }
+.bars { min-height: 102px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 48px; gap: 6px; }
+.bars span { display: flex; align-items: center; justify-content: space-evenly; border-radius: 9px; background: rgb(255 255 255 / 16%); font-family: var(--head); font-size: 1.25rem; }
+.bars b { font-weight: 800; }
+.bars b:not(:only-child) { font-size: 0.75em; }
+.bars .here { background: var(--on-dark); color: var(--ink); }
+.live footer { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.live button { min-height: 60px; border: 2px solid var(--on-dark); border-radius: 14px; background: transparent; color: var(--on-dark); font: inherit; font-size: 1.15rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.live button:disabled { opacity: 0.6; }
+.live .stop { background: var(--on-dark); color: var(--ink); }
+.live :focus-visible { outline: 3px solid var(--guess); outline-offset: 2px; }
+@media (max-height: 40rem) { .live { gap: 10px; } .guess, .known { min-height: 170px; gap: 8px; } .guess strong, .known strong { font-size: 5rem; } }

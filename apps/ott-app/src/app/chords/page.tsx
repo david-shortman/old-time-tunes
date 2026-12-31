@@ -8,6 +8,7 @@ import { formatDuration, getDrafts, spokenTime } from '../lib/repository';
 import { useLibrary } from '../lib/use-library';
 import { RecordingNow } from '../record/recording-now';
 import { useRecorder } from '../record/use-recorder';
+import { FollowLive } from './live';
 import { ChordsFor } from './chords-for';
 import styles from './chords.module.css';
 
@@ -34,6 +35,7 @@ function Choose() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [silent, setSilent] = useState(false);
+  const [live, setLive] = useState(false);
   const show = (id: string) => router.push(`/chords?id=${id}`);
 
   const rec = useRecorder(getDrafts(), async (take) => {
@@ -41,6 +43,7 @@ function Choose() {
     if (take.silent) setSilent(true);
     else show(id);
   });
+  if (live) return <FollowLive onStop={() => setLive(false)} />;
   if (rec.status === 'recording') return <RecordingNow rec={rec} />;
 
   const bringIn = async (file: File) => {
@@ -78,6 +81,14 @@ function Choose() {
       )}
       <div className={styles.ways}>
         <button
+          className={styles.follow}
+          disabled={rec.status !== 'idle' || busy}
+          onClick={() => setLive(true)}
+        >
+          Follow along live
+          <small>Chords as it’s played. Nothing is recorded.</small>
+        </button>
+        <button
           className={styles.record}
           disabled={rec.status !== 'idle' || busy}
           onClick={() => {
@@ -103,7 +114,8 @@ function Choose() {
         </label>
       </div>
       <p className={styles.quiet}>
-        Either way it’s kept with your recordings, to name when you like.
+        A tune you record or open is kept with your recordings, to name when you
+        like.
       </p>
 
       {all.length > 0 && (

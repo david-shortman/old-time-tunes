@@ -194,7 +194,12 @@ function fit(sound: Sound, chord: Chord, key: ModalKey): number {
 }
 
 /** The likeliest way through a part: staying put is free, changing costs, more so in the middle of a bar. */
-function chordsFor(sounds: Sound[], key: ModalKey, halves: number): Cell[] {
+function chordsFor(
+  sounds: Sound[],
+  key: ModalKey,
+  halves: number,
+  finished: boolean
+): Cell[] {
   const chords = chordsIn(key);
   const costs = USUAL[key.mode].map(([, , cost]) => cost * TUNING.usual);
   const n = sounds.length;
@@ -227,7 +232,7 @@ function chordsFor(sounds: Sound[], key: ModalKey, halves: number): Cell[] {
                 (__, q) => after[i + 1][q] + own[i + 1][q] + move(c, q, i + 1)
               )
             )
-          : c
+          : c && finished
           ? -TUNING.notHomeAtEnd
           : 0;
     });
@@ -275,7 +280,10 @@ export function findKey(l: Listened, choice?: LayoutChoice): Found {
   const layout = layOut(l.melody, l.pulse, choice);
   return {
     layout,
-    keys: rankKeys({ ...l, endings: endingsOf(l.melody, l.pulse, layout) }),
+    keys: rankKeys({
+      ...l,
+      endings: endingsOf(l.melody, l.pulse, layout, choice?.live),
+    }),
   };
 }
 
@@ -283,7 +291,8 @@ export function findChords(
   { melody, heard, pulse }: Listened,
   layout: Layout,
   key: ModalKey,
-  byHand: ReadonlyArray<ByHand> = []
+  byHand: ReadonlyArray<ByHand> = [],
+  live = false
 ): Chart {
   // a waltz's guitar changes on the bar; a reel's may change halfway
   const halves = layout.barLength % 4 ? 1 : 2;
@@ -337,7 +346,10 @@ export function findChords(
       s.all = s.all.map((w) => w * by);
       s.bass = s.bass.map((w) => w * by);
     });
-    return { label, cells: chordsFor(together, key, halves) };
+    return {
+      label,
+      cells: chordsFor(together, key, halves, !live || label.length === 1),
+    };
   });
 
   // a chord someone changed goes wherever that moment is now, every time that part comes round

@@ -84,7 +84,12 @@ export type Layout = {
   /** the parts in the order they're played, covering every bar. One unlabelled section if we can't tell. */
   sections: Section[];
 };
-export type LayoutChoice = { barLength?: number; firstBar?: number };
+export type LayoutChoice = {
+  barLength?: number;
+  firstBar?: number;
+  /** still being played: don't take where it has got to for the end, or an echo within a part for a whole one */
+  live?: boolean;
+};
 
 /** What the tune is doing on each running note. */
 type Slot = { pitch: number | null; starts: number };
@@ -211,7 +216,7 @@ export function layOut(
           : firstBar <= barLength / 2
           ? 0.12
           : 0.2 + 0.1 * (firstBar / barLength);
-      for (const bars of [8, 4]) {
+      for (const bars of choice.live ? [8] : [8, 4]) {
         const parts = cut(slots, firstBar, barLength, bars * barLength);
         const strong: number[] = [];
         const middle: number[] = [];
@@ -292,10 +297,11 @@ export function layOut(
 export function endingsOf(
   melody: ReadonlyArray<OTTNote>,
   pulse: number[],
-  layout: Layout
+  layout: Layout,
+  live = false
 ): number[] {
   const ends: number[] = [];
-  for (const s of layout.sections) {
+  for (const s of live ? layout.sections.slice(0, -1) : layout.sections) {
     const to = pulse[s.from + s.length] ?? Infinity;
     const from = pulse[s.from + s.length - layout.barLength] ?? 0;
     const closing = melody.filter(
@@ -308,6 +314,6 @@ export function endingsOf(
     );
   }
   const last = melody[melody.length - 1];
-  if (last) ends.push(last.pitchMidi, last.pitchMidi);
+  if (last && !live) ends.push(last.pitchMidi, last.pitchMidi);
   return ends;
 }

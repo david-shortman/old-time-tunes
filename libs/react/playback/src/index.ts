@@ -38,4 +38,6 @@ export {
   sameChord,
 } from './lib/chord-chart';
 export type { ByHand, Cell, Chart, ChartPart, Chord } from './lib/chord-chart';
-export type { LayoutChoice } from './lib/bars';
+export type { Layout, LayoutChoice } from './lib/bars';
+export { lookAhead } from './lib/look-ahead';
+export type { Ahead } from './lib/look-ahead';

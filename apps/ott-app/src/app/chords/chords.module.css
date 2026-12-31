@@ -65,3 +65,6 @@ body:has(.page) { background: var(--listen); }
 .editorHead h3 { margin: 0; font-size: 1.1rem; }
 .chords { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .chords select { width: 100%; }
+.page .follow { min-height: 76px; display: grid; place-content: center; gap: 2px; border: 0; border-radius: 14px; background: var(--play); color: var(--on-dark); font-weight: 700; font-size: 1.15rem; }
+.follow small { font-weight: 400; font-size: 0.95rem; }
+.page .follow:disabled { opacity: 0.6; }

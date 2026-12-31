@@ -35,7 +35,7 @@ const pickMime = () =>
   ].find((m) => MediaRecorder.isTypeSupported(m)) ?? '';
 
 /** Phone mics are tuned for speech; those filters chew up a fiddle. Ask for none, settle for any mic. */
-async function openMic(): Promise<MediaStream> {
+export async function openMic(): Promise<MediaStream> {
   // Dev only: /record?mic=tone records a test tone, for simulators and browsers without a microphone
   if (
     process.env.NODE_ENV !== 'production' &&
@@ -65,7 +65,7 @@ async function openMic(): Promise<MediaStream> {
   }
 }
 
-function explain(e: Error): string {
+export function explain(e: Error): string {
   if (e.name === 'NotAllowedError')
     return 'The microphone is turned off for this site. Allow it in your browser settings, then try again.';
   if (e.name === 'NotFoundError') return 'No microphone found.';

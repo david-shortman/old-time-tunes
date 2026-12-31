@@ -5,6 +5,7 @@ export type { ModelOptions, ModelOutput } from './lib/model';
 export { outputToNotes } from './lib/postprocess';
 export { pickMelody, trimTalking, dropRinging, holdsPitch } from './lib/melody';
 export type { PostprocessOptions } from './lib/postprocess';
+export { LiveEar, Resampler } from './lib/live';
 export { decodeToModelRate } from './lib/audio';
 export { windowAudio, unwrapOutput, outputFramesFor } from './lib/windowing';
 export * from './lib/constants';

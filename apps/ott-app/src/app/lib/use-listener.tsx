@@ -2,6 +2,7 @@
 import { useCallback, useState } from 'react';
 import {
   formatBytes,
+  getModel,
   transcribeAudio,
   type TranscribeResult,
 } from '@ot-tunes/transcribe';
@@ -41,8 +42,20 @@ export function useListener() {
     [ensure]
   );
 
+  /** The part that listens, ready to use, for following along live. */
+  const model = useCallback(
+    async () =>
+      getModel({
+        modelUrl: FILES.modelUrl,
+        wasmPaths: '/ort/',
+        assets: await ensure(),
+      }),
+    [ensure]
+  );
+
   return {
     hear,
+    model,
     listening,
     /** already on this device, so there's nothing to ask */
     ready: assets.status === 'ready',

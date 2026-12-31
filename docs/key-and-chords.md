@@ -40,3 +40,29 @@ Through the real page, with sound (`tools/explore/chords.mjs`, five tunes each):
 
 The settings were chosen on tunes from the same generator that scores them, with different seeds. The six real tunes in
 `apps/ott-bp-api/eval/tunes` are the only outside check. All six get the right key.
+
+## Following along live
+
+"Follow along live" on the Chords page listens through the microphone and shows the chord now and the next one. Nothing is
+recorded.
+
+- **Listening** (`libs/ts/transcribe/src/lib/live.ts`): about every second it goes back over the last four seconds and replaces
+  what it thought it heard.
+- **Thinking** (`use-live.ts`): then it works out the bars, key and chart again from everything so far. A new key has to win
+  three times running before the screen changes. Five seconds of silence means a new tune.
+- **Looking ahead** (`look-ahead.ts`): the pulse is carried on past what's been heard. In a part that has come round before,
+  the chart says what's next. In a new one it goes by the usual pattern: A A B B, eight bars, the second four beginning like
+  the first, home at the end. Yellow is a guess, white is from memory.
+
+It keeps the last few minutes, so a long tune doesn't slow the phone down. `tools/explore/live.mjs` plays made-up tunes into the
+microphone and scores the screen against them.
+
+One run of it, 2026-12-31, share of the time the right chord was on the screen:
+
+| | First A | Second A | First B | Second B | Second time through |
+|---|---|---|---|---|---|
+| Guitar and fiddle | 18% | 82% | 53% | 80% | 94% |
+| Another, on a slowed browser | 33% | 44% | 47% | 89% | 89% |
+| Fiddle alone | 24% | 55% | 58% | 58% | 64% |
+
+The same take can differ by ten points or more from run to run. Crooked tunes do badly: in a simulation, under half right even the second time through.
