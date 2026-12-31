@@ -13,6 +13,8 @@ describe('nextPart', () => {
     ['AABBAA', 'B'],
     ['ABA', 'B'],
     ['AAABBBAA', 'A'],
+    // joined on the second A
+    ['ABBA', 'A'],
   ])('after %s expects %s', (played, next) => {
     expect(nextPart(played.split(''))).toBe(next);
   });

@@ -129,37 +129,116 @@ export function nextPart(played: ReadonlyArray<string>): string | null {
   }
   const now = runs[runs.length - 1];
   if (!now) return null;
+  // the first may have been joined partway, so go by how often the others were played
+  const usual = Math.max(0, ...runs.slice(0, -1).map((r) => r.times));
   for (let i = runs.length - 2; i >= 0; i--)
     if (runs[i].label === now.label)
-      return now.times < runs[i].times ? now.label : runs[i + 1].label;
+      return now.times < (i ? runs[i].times : usual)
+        ? now.label
+        : runs[i + 1].label;
   if (now.times < 2) return now.label;
   // after two As comes something new; after two of anything else, usually the top again
   return now.label === 'A' ? null : 'A';
 }
 
-/** How alike two stretches are, 0 to 1, note against note. */
-function alike(slots: Slot[], a: number, b: number, length: number): number {
-  let same = 0;
-  let counted = 0;
-  for (let i = 0; i < length; i++) {
-    const x = slots[a + i]?.pitch ?? null;
-    const y = slots[b + i]?.pitch ?? null;
-    if (x === null || y === null) continue;
-    counted++;
-    if (x === y) same++;
-  }
-  return counted > length / 2 ? same / counted : 0;
+/**
+ * How alike two stretches sound, from about 0 for different music to 1 for the same. It compares everything that
+ * sounded, not only the tune: at a jam no single line can be picked out for long, but the whole of it still repeats.
+ */
+type Alike = (a: number, b: number, length: number) => number;
+
+function soundsAlike(
+  melody: ReadonlyArray<OTTNote>,
+  heard: ReadonlyArray<OTTNote>,
+  pulse: number[]
+): Alike {
+  const n = pulse.length;
+  const loud = pulse.map(() => new Float64Array(12));
+  const add = (notes: ReadonlyArray<OTTNote>, weight: number) => {
+    let first = 0;
+    for (const {
+      startTimeSeconds: a,
+      durationSeconds,
+      pitchMidi,
+      amplitude,
+    } of notes) {
+      while (first + 1 < n && pulse[first + 1] <= a) first++;
+      for (let i = first; i < n && pulse[i] < a + durationSeconds; i++) {
+        const until =
+          pulse[i + 1] ?? pulse[i] + (pulse[i] - (pulse[i - 1] ?? 0));
+        const share =
+          (Math.min(until, a + durationSeconds) - Math.max(pulse[i], a)) /
+          (until - pulse[i]);
+        if (share > 0)
+          loud[i][pitchClass(pitchMidi)] += weight * share * amplitude;
+      }
+    }
+  };
+  add(melody, 1);
+  add(heard, 1);
+  // a little blur forgives a note that comes early; taking away the average leaves out drones and the key itself
+  const soft = loud.map((_, i) =>
+    loud[i].map((v, p) =>
+      Math.sqrt(
+        0.5 * v +
+          0.25 * (loud[i - 1]?.[p] ?? v) +
+          0.25 * (loud[i + 1]?.[p] ?? v)
+      )
+    )
+  );
+  const usual = new Float64Array(12);
+  soft.forEach((x) => x.forEach((v, p) => (usual[p] += v / (n || 1))));
+  soft.forEach((x) => x.forEach((v, p) => (x[p] = v - usual[p])));
+
+  const sums = (f: (i: number) => number, length: number) => {
+    const out = new Float64Array(length + 1);
+    for (let i = 0; i < length; i++) out[i + 1] = out[i] + f(i);
+    return out;
+  };
+  const dot = (x: Float64Array, y: Float64Array) => {
+    let sum = 0;
+    for (let p = 0; p < 12; p++) sum += x[p] * y[p];
+    return sum;
+  };
+  const size = sums((i) => dot(soft[i], soft[i]), n);
+  // running totals for each distance apart, so any two stretches can be compared at once
+  const apart = new Map<number, Float64Array>();
+  return (a, b, wanted) => {
+    const [x, y] = a < b ? [a, b] : [b, a];
+    const length = Math.min(wanted, n - y);
+    if (x < 0 || length <= wanted / 2) return 0;
+    const lag = y - x;
+    let total = apart.get(lag);
+    if (!total)
+      apart.set(
+        lag,
+        (total = sums((i) => dot(soft[i], soft[i + lag]), n - lag))
+      );
+    const both = Math.sqrt(
+      (size[x + length] - size[x]) * (size[y + length] - size[y])
+    );
+    return both ? Math.max(0, (total[x + length] - total[x]) / both) : 0;
+  };
 }
 
 /** The start tells parts apart. Many tunes end both parts the same way. */
-const samePart = (slots: Slot[], a: number, b: number, size: number) =>
-  0.65 * alike(slots, a, b, size >> 1) +
-  0.35 * alike(slots, a + (size >> 1), b + (size >> 1), size - (size >> 1));
+const samePart = (alike: Alike, a: number, b: number, size: number) =>
+  0.65 * alike(a, b, size >> 1) +
+  0.35 * alike(a + (size >> 1), b + (size >> 1), size - (size >> 1));
 
 const LABELS = 'ABCDEFGH';
-const ALIKE = 0.55;
+/**
+ * From a real jam (Big Sciota, two minutes, December 2026): the same part again scored 0.26 to 0.81, a different part 0.25
+ * at most. Made-up tunes are cleaner: 0.48 and up, against 0.35 at most.
+ */
+const ALIKE = 0.38;
+/**
+ * And at least this much of the best match so far. Two parts over the same chords, as in Boil Them Cabbage, are fairly
+ * alike, but when the playing is clean enough to repeat nearly perfectly, fairly alike isn't the same.
+ */
+const OF_BEST = 0.65;
 /** Enough when it's the part we were expecting anyway: a rough patch in the playing, or in our hearing. */
-const ALIKE_AS_EXPECTED = 0.4;
+const ALIKE_AS_EXPECTED = 0.26;
 /** A part that comes round early or late has to fit this much better to be believed. */
 const OFF_TIME = 0.15;
 
@@ -167,26 +246,42 @@ const OFF_TIME = 0.15;
  * Cut into parts from one place, and see which are the same tune again. A part is expected after `size`, but when it
  * plainly comes round a little early or late, the tune is crooked: the part before is that much longer or shorter.
  */
-function cut(slots: Slot[], from: number, barLength: number, size: number) {
+function cut(
+  alike: Alike,
+  end: number,
+  from: number,
+  barLength: number,
+  size: number
+) {
   const known: { first: number; length: number | null }[] = [];
   const turns: { part: number; from: number; length: number }[] = [];
   let repeats = 0;
+  let closest = 0;
   let at = from;
-  while (at + size - barLength / 2 <= slots.length) {
+  while (at + size - barLength / 2 <= end) {
     const expected = at;
     let part = -1;
     let start = expected;
     let how = 0;
+    let nearest = 0;
+    const sameEnough = Math.max(ALIKE, OF_BEST * closest);
     const usual = nextPart(turns.map((t) => LABELS[t.part] ?? '?'));
-    known.forEach(({ first }, k) => {
-      const enough = LABELS[k] === usual ? ALIKE_AS_EXPECTED : ALIKE;
+    known.forEach((_, k) => {
+      const enough = LABELS[k] === usual ? ALIKE_AS_EXPECTED : sameEnough;
       for (let off = -barLength; off <= barLength; off++) {
-        const s = samePart(slots, expected + off, first, size);
+        // the best of every time it's come round: one of them may have been a rough one
+        const s = Math.max(
+          ...turns
+            .filter((t) => t.part === k)
+            .map((t) => samePart(alike, expected + off, t.from, size))
+        );
+        nearest = Math.max(nearest, s);
         const worth = s - (off ? OFF_TIME + 0.005 * Math.abs(off) : 0);
-        if (s > (off ? ALIKE : enough) && worth > how)
+        if (s > (off ? sameEnough : enough) && worth > how)
           [part, start, how] = [k, expected + off, worth];
       }
     });
+    closest = Math.max(closest, nearest);
     const before = turns[turns.length - 1];
     if (before && start !== at) {
       before.length = start - before.from;
@@ -203,24 +298,39 @@ function cut(slots: Slot[], from: number, barLength: number, size: number) {
     known,
     next: at,
     // out of how many there's room for, so starting later never looks better by leaving a part unfinished
-    repeats: repeats / Math.max(1, Math.round(slots.length / size) - 1),
+    repeats: repeats / Math.max(1, Math.round(end / size) - 1),
   };
 }
 
 const STAY = 0.25;
+/** How much better the repeats have to match before believing the tune was joined partway through. */
+const JOINED_LATE = 0.07;
+const AT_REST = 0.06;
 
 /** Where the bars and parts fall. Anything in `choice` was settled by a person and isn't questioned. */
 export function layOut(
   melody: ReadonlyArray<OTTNote>,
+  heard: ReadonlyArray<OTTNote>,
   pulse: number[],
   choice: LayoutChoice = {}
 ): Layout {
+  const alike = soundsAlike(melody, heard, pulse);
   const slots = slotsOf(melody, pulse);
   const usual =
     slots.reduce((s, x) => s + x.starts, 0) / (slots.length || 1) || 1;
   const weight = (i: number) => slots[i]?.starts ?? 0;
   const average = (xs: number[]) =>
     xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length / usual : 0;
+  /** A part comes to rest at its end, on the last strong beat or the one before. */
+  const restsAtEnds = (parts: ReturnType<typeof cut>, bar: number) =>
+    average(
+      parts.turns.map(({ from, length }) =>
+        Math.max(
+          weight(from + length - bar / 2),
+          0.6 * weight(from + length - bar)
+        )
+      )
+    );
   let bestScore = -Infinity;
   let best = {
     barLength: choice.barLength ?? 8,
@@ -244,7 +354,13 @@ export function layOut(
           ? 0.12
           : 0.2 + 0.1 * (firstBar / barLength);
       for (const bars of choice.live ? [8] : [8, 4]) {
-        const parts = cut(slots, firstBar, barLength, bars * barLength);
+        const parts = cut(
+          alike,
+          slots.length,
+          firstBar,
+          barLength,
+          bars * barLength
+        );
         const strong: number[] = [];
         const middle: number[] = [];
         for (const t of [
@@ -255,17 +371,11 @@ export function layOut(
             strong.push(weight(t.from + i));
             middle.push(weight(t.from + i + barLength / 2));
           }
-        // a part comes to rest at its end, on the last strong beat or the one before
-        const rest = parts.turns.map(({ from, length }) =>
-          Math.max(
-            weight(from + length - barLength / 2),
-            0.6 * weight(from + length - barLength)
-          )
-        );
+        const rest = restsAtEnds(parts, barLength);
         const score =
           1.6 * parts.repeats +
           0.5 * (0.75 * average(strong) + 0.25 * average(middle)) +
-          0.25 * average(rest) -
+          0.25 * rest -
           wait -
           (barLength === 6 ? 0.25 : 0) -
           (bars === 4 ? 0.45 : 0);
@@ -281,7 +391,59 @@ export function layOut(
     }
   }
 
+  if (choice.firstBar === undefined && best.parts) best = joinedLate(best);
   const { barLength, firstBar, parts } = best;
+
+  /**
+   * If listening began partway through a part, cutting from there makes every part the end of one and the beginning of
+   * the next, and the repeats only half match. The cut that matches from first bar to last is where parts really begin.
+   */
+  function joinedLate(was: typeof best): typeof best {
+    const { barLength: bar } = was;
+    const { before } = choice;
+    // where it was a moment ago is the one to beat
+    const held =
+      before?.barLength === bar
+        ? pulse.findIndex((t) => Math.abs(t - before.seconds) < 0.1)
+        : -1;
+    const at = (from: number) => ({
+      barLength: bar,
+      firstBar: from,
+      parts: cut(alike, slots.length, from, bar, 8 * bar),
+    });
+    const phases = [...new Set([was.firstBar, held].filter((x) => x >= 0))];
+    const tries = phases
+      .flatMap((x) => Array.from({ length: 8 }, (_, k) => (x % bar) + k * bar))
+      .filter((from) => slots.length - from > 24 * bar)
+      .map(at);
+    /** how much more alike the repeats are than parts that differ, all the way through */
+    const worth = ({ firstBar: from, parts: p }: typeof best) => {
+      let [same, sames, other, others] = [0, 0, 0, 0];
+      p?.turns.forEach((x, i) =>
+        p.turns.slice(0, i).forEach((y) => {
+          const s = alike(x.from, y.from, 8 * bar);
+          if (x.part === y.part) [same, sames] = [same + s, sames + 1];
+          else [other, others] = [other + s, others + 1];
+        })
+      );
+      // one repeat is no evidence: anything can happen once
+      if (!p || sames < 3 || others < 3) return 0;
+      return (
+        same / sames -
+        other / others +
+        // when both parts share a last bar, only this tells it from the first
+        AT_REST * restsAtEnds(p, bar) -
+        0.05 * Math.max(0, p.known.length - 2) -
+        // all else equal, don't throw away what came first
+        0.015 * (from / bar)
+      );
+    };
+    const now = held >= 0 && slots.length - held > 24 * bar ? at(held) : was;
+    const better = tries.reduce((a, t) => (worth(t) > worth(a) ? t : a), now);
+    if (!worth(better)) return was;
+    return worth(better) > worth(now) + JOINED_LATE ? better : now;
+  }
+
   const sections: Section[] = [];
   const wholeBars = (n: number) =>
     Math.max(1, Math.ceil((n - barLength / 4) / barLength)) * barLength;
@@ -305,7 +467,7 @@ export function layOut(
         left > barLength * 1.5
           ? parts.known.findIndex(
               ({ first }) =>
-                alike(slots, parts.next, first, left - barLength / 2) > ALIKE
+                alike(parts.next, first, left - barLength / 2) > ALIKE
             )
           : -1;
       sections.push({

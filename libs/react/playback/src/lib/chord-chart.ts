@@ -317,7 +317,7 @@ export function findKey(l: Listened, choice?: LayoutChoice): Found {
 }
 
 function keyAndBars(l: Listened, choice?: LayoutChoice): Found {
-  const layout = layOut(l.melody, l.pulse, choice);
+  const layout = layOut(l.melody, l.heard, l.pulse, choice);
   return {
     layout,
     keys: rankKeys({

@@ -76,3 +76,31 @@ in were rewritten about 5 times a tune with a guitar (19 before) and 10 with a f
 
 Bar lines half a bar off show up as chords changing in the middle of nearly every bar. When moving them puts that right, they
 move (`findKey`). That helps saved charts too.
+
+## A real jam
+
+Big Sciota, 2:04, recorded on an iPhone at a jam, joined partway, 2026-12-31. One recording, so one data point.
+
+- **Before:** the key was right and the chords plausible, but it found eight different parts, A to H.
+- **Why:** parts were compared by a single melody line. With several instruments going there isn't one to follow.
+- **Now:** they're compared by everything that sounded (`soundsAlike` in `bars.ts`), and it finds A A B B three times and most of
+  two more As. The same part again scores 0.26 to 0.81 there, and a different part at most 0.25.
+- **Live,** it had the key and most of the first part after 8 seconds, and A A B B after 29.
+- **Joined partway,** it now looks for the starting point where repeats match and different parts differ the most. Which part gets
+  called A is only the one heard first.
+- **Still wrong:** cut into that recording at other points, and the parts can start about three bars from where they should.
+
+Nobody has checked its chords for this tune against what was played.
+
+## What this rests on
+
+| Step | From |
+|---|---|
+| Hearing notes | Spotify's Basic Pitch model: Bittner et al., 2022, [A Lightweight Instrument-Agnostic Model for Polyphonic Note Transcription and Multipitch Estimation](https://arxiv.org/abs/2203.09893) |
+| Following the pulse | Ellis, 2007, [Beat Tracking by Dynamic Programming](https://hajim.rochester.edu/ece/sites/zduan/teaching/ece472/reading/Ellis_2007.pdf). Ours works on notes, not on sound |
+| The smoothest path through the chords | The hidden Markov model approach, as in [Sheh and Ellis, 2003](https://www.ee.columbia.edu/~dpwe/talks/ismir-2003-10.pdf). Our numbers are set by hand, not learned |
+| Finding parts by repetition | One of the three families in Paulus, Mueller and Klapuri, 2010, [Audio-Based Music Structure Analysis](https://www.audiolabs-erlangen.com/content/05_fau/professor/00_mueller/03_publications/2010_PaulusMuellerKlapuri_STAR-MusicStructure_ISMIR.pdf) |
+| Pooling every time a part comes round | Mauch, Noland and Dixon, 2009, [Using Musical Structure to Enhance Automatic Chord Transcription](https://ir.webis.de/anthology/2009.ismir_conference-2009.36). Known by title and reputation; we haven't read it through |
+
+Ours, with no study behind it: the chords allowed in each mode and their costs, the A A B B and eight-bar expectations, the live
+look-ahead, and every number in the code.

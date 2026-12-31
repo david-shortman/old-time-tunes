@@ -126,6 +126,23 @@ describe('finding the bars and parts', () => {
     expect(right(cases(options), ok)).toBeGreaterThanOrEqual(0.85);
   });
 
+  it('finds where parts really begin when the recording starts partway through one', () => {
+    const joined = cases({ guitar: true, timesThrough: 3 }, 3).map(
+      ({ tune }) => {
+        const from = tune.bars[4] - 0.05;
+        const after = <T extends { startTimeSeconds: number }>(ns: T[]) =>
+          ns.filter((n) => n.startTimeSeconds >= from);
+        const l = listen(after(tune.melody), after(tune.heard));
+        return findKey(l)
+          .layout.sections.filter((s) => /^[A-H]$/.test(s.label))
+          .every(({ from: i }) =>
+            tune.parts.some((p) => Math.abs(p.start - l.pulse[i]) < 0.35)
+          );
+      }
+    );
+    expect(joined.filter(Boolean).length / joined.length).toBeGreaterThan(0.7);
+  });
+
   it('keeps bars where a person put them', () => {
     const l = hear(cases()[0].tune);
     const { layout } = findKey(l, { barLength: 16, firstBar: 3 });
