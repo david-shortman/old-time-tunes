@@ -61,8 +61,18 @@ One run of it, 2026-12-31, share of the time the right chord was on the screen:
 
 | | First A | Second A | First B | Second B | Second time through |
 |---|---|---|---|---|---|
-| Guitar and fiddle | 18% | 82% | 53% | 80% | 94% |
-| Another, on a slowed browser | 33% | 44% | 47% | 89% | 89% |
-| Fiddle alone | 24% | 55% | 58% | 58% | 64% |
+| Guitar and fiddle | 7% | 93% | 63% | 95% | 95% |
+| Another, on a slowed browser | 34% | 39% | 70% | 78% | 88% |
+| Fiddle alone | 24% | 51% | 54% | 53% | 66% |
 
 The same take can differ by ten points or more from run to run. Crooked tunes do badly: in a simulation, under half right even the second time through.
+
+### The song on the page
+
+`song-so-far.ts` keeps every part on the screen and fills it in, instead of showing only the part being played. Three things
+stop it rewriting itself: bar lines stay put unless somewhere else is plainly better, a chord in a part we know changes only when
+the new one comes up twice running, and a rough match is enough for the part we expected next. In simulation, bars already filled
+in were rewritten about 5 times a tune with a guitar (19 before) and 10 with a fiddle alone (19 before).
+
+Bar lines half a bar off show up as chords changing in the middle of nearly every bar. When moving them puts that right, they
+move (`findKey`). That helps saved charts too.

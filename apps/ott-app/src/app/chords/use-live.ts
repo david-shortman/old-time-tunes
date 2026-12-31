@@ -8,6 +8,7 @@ import {
   listen,
   lookAhead,
   sameKey,
+  steady,
   type Ahead,
   type Chart,
   type KeyGuess,
@@ -129,7 +130,15 @@ export function useLive(load: () => Promise<BasicPitchOnnx>) {
         }
         if (melody.length < ENOUGH_NOTES) return;
         const l = listen(melody, heard);
-        const { keys, layout } = findKey(l, { live: true });
+        const { keys, layout } = findKey(l, {
+          live: true,
+          before: latest.current
+            ? {
+                barLength: latest.current.layout.barLength,
+                seconds: latest.current.pulse[latest.current.layout.firstBar],
+              }
+            : undefined,
+        });
         const best = keys[0];
         if (!held || sameKey(held, best.key)) doubts = 0;
         else doubts++;
@@ -146,7 +155,10 @@ export function useLive(load: () => Promise<BasicPitchOnnx>) {
         const next: Understood = {
           key: keys.find((k) => sameKey(k.key, chosen)) ?? best,
           layout,
-          chart: findChords(l, layout, chosen, [], true),
+          chart: steady(
+            latest.current?.chart ?? null,
+            findChords(l, layout, chosen, [], true)
+          ),
           pulse: l.pulse,
         };
         latest.current = next;

@@ -1,5 +1,6 @@
 import { findChords, findKey, listen } from './chord-chart';
-import { lookAhead, nextPart, pulseAt } from './look-ahead';
+import { nextPart } from './bars';
+import { lookAhead, pulseAt } from './look-ahead';
 import { madeUpTune } from './made-up-tunes';
 
 describe('nextPart', () => {

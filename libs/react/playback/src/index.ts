@@ -41,3 +41,5 @@ export type { ByHand, Cell, Chart, ChartPart, Chord } from './lib/chord-chart';
 export type { Layout, LayoutChoice } from './lib/bars';
 export { lookAhead } from './lib/look-ahead';
 export type { Ahead } from './lib/look-ahead';
+export { songSoFar, steady } from './lib/song-so-far';
+export type { Song, SongPart } from './lib/song-so-far';

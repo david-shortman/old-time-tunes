@@ -104,25 +104,20 @@ await Promise.all(
             }),
           length
         );
-        setTimeout(
-          () =>
-            page
-              .screenshot({ path: join(OUT, `${i}-early.png`) })
-              .catch(() => undefined),
-          8000
-        );
-        setTimeout(
-          () =>
-            page
-              .screenshot({ path: join(OUT, `${i}-later.png`) })
-              .catch(() => undefined),
-          60000
-        );
+        for (const t of [12, 32, 60])
+          setTimeout(
+            () =>
+              page
+                .screenshot({ path: join(OUT, `${i}-at-${t}.png`) })
+                .catch(() => undefined),
+            t * 1000
+          );
         const said = await seen;
         await writeFile(
           join(OUT, `${i}.json`),
           JSON.stringify({ said, chords: tune.chords, parts: tune.parts })
         );
+        const order = await page.locator('ol li').allInnerTexts();
         const late = await page.evaluate(() => window.late);
         const thinking = (
           await page.evaluate(() =>
@@ -135,7 +130,7 @@ await Promise.all(
             const c = tune.chords.find((x) => x.start <= t && t < x.end);
             return (
               c &&
-              plain(text) ===
+              plain(text ?? '') ===
                 `${NAMES[parseInt(c.chord, 10)]}${
                   c.chord.endsWith('m') ? 'm' : ''
                 }`
@@ -160,9 +155,9 @@ await Promise.all(
             thinking[thinking.length >> 1]
           )} ms, slowest ${Math.round(
             thinking[thinking.length - 1]
-          )}. Key at the end: ${said[said.length - 1][2]} (${
-            NAMES[options.tonic]
-          } ${options.mode})`
+          )}. Parts: ${order.join(' ')}. Key at the end: ${
+            said[said.length - 1][2]
+          } (${NAMES[options.tonic]} ${options.mode})`
         );
       } catch (e) {
         console.log(

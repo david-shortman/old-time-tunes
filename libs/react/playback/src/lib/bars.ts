@@ -89,6 +89,8 @@ export type LayoutChoice = {
   firstBar?: number;
   /** still being played: don't take where it has got to for the end, or an echo within a part for a whole one */
   live?: boolean;
+  /** where the bars were a moment ago: they stay put unless somewhere else is plainly better */
+  before?: { barLength: number; seconds: number };
 };
 
 /** What the tune is doing on each running note. */
@@ -116,6 +118,25 @@ function slotsOf(melody: ReadonlyArray<OTTNote>, pulse: number[]): Slot[] {
   return slots;
 }
 
+/** The part most likely to follow, going by how it went before, or else by the usual A A B B. */
+export function nextPart(played: ReadonlyArray<string>): string | null {
+  // how many times each part was played before moving on
+  const runs: { label: string; times: number }[] = [];
+  for (const label of played) {
+    const last = runs[runs.length - 1];
+    if (last?.label === label) last.times++;
+    else runs.push({ label, times: 1 });
+  }
+  const now = runs[runs.length - 1];
+  if (!now) return null;
+  for (let i = runs.length - 2; i >= 0; i--)
+    if (runs[i].label === now.label)
+      return now.times < runs[i].times ? now.label : runs[i + 1].label;
+  if (now.times < 2) return now.label;
+  // after two As comes something new; after two of anything else, usually the top again
+  return now.label === 'A' ? null : 'A';
+}
+
 /** How alike two stretches are, 0 to 1, note against note. */
 function alike(slots: Slot[], a: number, b: number, length: number): number {
   let same = 0;
@@ -135,7 +156,10 @@ const samePart = (slots: Slot[], a: number, b: number, size: number) =>
   0.65 * alike(slots, a, b, size >> 1) +
   0.35 * alike(slots, a + (size >> 1), b + (size >> 1), size - (size >> 1));
 
+const LABELS = 'ABCDEFGH';
 const ALIKE = 0.55;
+/** Enough when it's the part we were expecting anyway: a rough patch in the playing, or in our hearing. */
+const ALIKE_AS_EXPECTED = 0.4;
 /** A part that comes round early or late has to fit this much better to be believed. */
 const OFF_TIME = 0.15;
 
@@ -153,11 +177,13 @@ function cut(slots: Slot[], from: number, barLength: number, size: number) {
     let part = -1;
     let start = expected;
     let how = 0;
+    const usual = nextPart(turns.map((t) => LABELS[t.part] ?? '?'));
     known.forEach(({ first }, k) => {
+      const enough = LABELS[k] === usual ? ALIKE_AS_EXPECTED : ALIKE;
       for (let off = -barLength; off <= barLength; off++) {
         const s = samePart(slots, expected + off, first, size);
         const worth = s - (off ? OFF_TIME + 0.005 * Math.abs(off) : 0);
-        if (s > ALIKE && worth > how)
+        if (s > (off ? ALIKE : enough) && worth > how)
           [part, start, how] = [k, expected + off, worth];
       }
     });
@@ -176,11 +202,12 @@ function cut(slots: Slot[], from: number, barLength: number, size: number) {
     turns,
     known,
     next: at,
-    repeats: turns.length > 1 ? repeats / (turns.length - 1) : 0,
+    // out of how many there's room for, so starting later never looks better by leaving a part unfinished
+    repeats: repeats / Math.max(1, Math.round(slots.length / size) - 1),
   };
 }
 
-const LABELS = 'ABCDEFGH';
+const STAY = 0.25;
 
 /** Where the bars and parts fall. Anything in `choice` was settled by a person and isn't questioned. */
 export function layOut(
@@ -242,8 +269,13 @@ export function layOut(
           wait -
           (barLength === 6 ? 0.25 : 0) -
           (bars === 4 ? 0.45 : 0);
-        if (score <= bestScore) continue;
-        bestScore = score;
+        const stay =
+          choice.before?.barLength === barLength &&
+          Math.abs(pulse[firstBar] - choice.before.seconds) < 0.1
+            ? STAY
+            : 0;
+        if (score + stay <= bestScore) continue;
+        bestScore = score + stay;
         best = { barLength, firstBar, parts };
       }
     }

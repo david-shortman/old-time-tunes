@@ -1,5 +1,5 @@
 /** Following a tune while it's still being played: where it is now, and what's likely to come next. */
-import type { Layout } from './bars';
+import { nextPart, type Layout } from './bars';
 import {
   sameChord,
   type Chart,
@@ -20,25 +20,6 @@ export type Ahead = {
 };
 
 const PART = /^[A-H]$/;
-
-/** The part most likely to follow, going by how it went before, or else by the usual A A B B. */
-export function nextPart(played: ReadonlyArray<string>): string | null {
-  // how many times each part was played before moving on
-  const runs: { label: string; times: number }[] = [];
-  for (const label of played) {
-    const last = runs[runs.length - 1];
-    if (last?.label === label) last.times++;
-    else runs.push({ label, times: 1 });
-  }
-  const now = runs[runs.length - 1];
-  if (!now) return null;
-  for (let i = runs.length - 2; i >= 0; i--)
-    if (runs[i].label === now.label)
-      return now.times < runs[i].times ? now.label : runs[i + 1].label;
-  if (now.times < 2) return now.label;
-  // after two As comes something new; after two of anything else, usually the top again
-  return now.label === 'A' ? null : 'A';
-}
 
 /** Which running note is sounding at a moment, fractions included, carrying on at the latest pace past the end. */
 export function pulseAt(pulse: ReadonlyArray<number>, seconds: number): number {

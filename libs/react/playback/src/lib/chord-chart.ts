@@ -29,6 +29,8 @@ export type Cell = {
   other: Chord;
   /** a person chose it */
   byHand?: boolean;
+  /** while listening live: a different chord that has come up once */
+  doubt?: Chord;
 };
 export type ChartPart = { label: string; cells: Cell[] };
 export type Chart = {
@@ -276,7 +278,45 @@ export const ENOUGH_NOTES = 8;
 
 export type Found = { keys: KeyGuess[]; layout: Layout };
 
+/** Chords that change halfway through a bar, against those that change on the bar line. */
+function changes({ parts, halves }: Chart) {
+  let middle = 0;
+  let line = 0;
+  for (const { cells } of parts)
+    cells.forEach((c, i) => {
+      if (!i || sameChord(c.chord, cells[i - 1].chord)) return;
+      if (i % halves) middle++;
+      else line++;
+    });
+  return { middle, line };
+}
+
+/**
+ * The key, bars and parts. Bar lines that came out half a bar off show in the chords, which then seem to change in the
+ * middle of nearly every bar, so if moving the lines puts that right, they're moved.
+ */
 export function findKey(l: Listened, choice?: LayoutChoice): Found {
+  const found = keyAndBars(l, choice);
+  const { barLength, firstBar } = found.layout;
+  if (choice?.firstBar !== undefined || barLength % 4) return found;
+  const look = (f: Found) =>
+    changes(findChords(l, f.layout, f.keys[0].key, [], choice?.live));
+  const now = look(found);
+  if (now.middle < 3 || now.middle <= now.line) return found;
+  for (const move of [-barLength / 2, barLength / 2]) {
+    if (firstBar + move < 0) continue;
+    const other = keyAndBars(l, {
+      ...choice,
+      barLength,
+      firstBar: firstBar + move,
+    });
+    const then = look(other);
+    if (then.middle * 2 <= now.middle && then.line > then.middle) return other;
+  }
+  return found;
+}
+
+function keyAndBars(l: Listened, choice?: LayoutChoice): Found {
   const layout = layOut(l.melody, l.pulse, choice);
   return {
     layout,
