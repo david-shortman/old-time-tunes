@@ -235,6 +235,10 @@ function TuneView() {
 
       {error && <p className={styles.error}>{error}</p>}
 
+      <p>
+        <Link href={`/chords?id=${id}`}>Key and chords</Link>
+      </p>
+
       {!audio || !audioUrl ? (
         <p className={styles.muted}>
           {noSound

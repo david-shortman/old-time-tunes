@@ -15,3 +15,27 @@ export { canMerge, mergeNotes } from './lib/edits';
 export { StepPlayer } from './lib/step-player';
 export type { StepPlayerProps } from './lib/step-player';
 export { splitPhrases, describeNote } from './lib/lesson';
+export {
+  MODES,
+  howSure,
+  keyName,
+  missingTelltale,
+  readKey,
+  runnerUp,
+  sameKey,
+} from './lib/modal-keys';
+export type { KeyGuess, ModalKey, ModeName } from './lib/modal-keys';
+export {
+  ENOUGH_NOTES,
+  allChords,
+  capoFor,
+  chordName,
+  chordsIn,
+  findChords,
+  findKey,
+  listen,
+  placeAt,
+  sameChord,
+} from './lib/chord-chart';
+export type { ByHand, Cell, Chart, ChartPart, Chord } from './lib/chord-chart';
+export type { LayoutChoice } from './lib/bars';

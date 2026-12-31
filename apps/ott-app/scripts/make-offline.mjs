@@ -14,7 +14,7 @@ const files = (await readdir(out, { recursive: true, withFileTypes: true }))
   .map((f) => relative(out, join(f.parentPath, f.name)));
 
 /** the app's own screens; pages about tunes and people are kept as they're visited */
-const SCREENS = ['index', 'mine', 'record', 'name', 'new', 'tune'];
+const SCREENS = ['index', 'mine', 'record', 'name', 'new', 'tune', 'chords'];
 const keep = files.filter(
   (f) =>
     /^_next\/static\//.test(f) ||

@@ -1,12 +1,17 @@
 import type { OTTNote } from '@ot-tunes/notes';
 import { decodeToModelRate } from './audio';
 import { AUDIO_SAMPLE_RATE } from './constants';
-import { dropRinging, trimTalking } from './melody';
+import { dropRinging, pickMelody, trimTalking } from './melody';
 import { BasicPitchOnnx, type ModelOptions } from './model';
 import { outputToNotes, type PostprocessOptions } from './postprocess';
 
 export type TranscribeTiming = { decodeMs: number; loadMs: number; inferMs: number; postMs: number; audioSeconds: number };
-export type TranscribeResult = { notes: OTTNote[]; timing: TranscribeTiming };
+export type TranscribeResult = {
+  notes: OTTNote[];
+  /** everything that sounded, before the tune was picked out: drones, second strings, a guitar */
+  heard: OTTNote[];
+  timing: TranscribeTiming;
+};
 
 let cached: { key: string; model: Promise<BasicPitchOnnx> } | null = null;
 
@@ -31,11 +36,13 @@ export async function transcribeAudio(
   const t2 = performance.now();
   const output = await m.run(samples, (done, total) => onProgress?.(done / total));
   const t3 = performance.now();
-  let notes = outputToNotes(output, post);
-  if (post.monophonic ?? true) notes = trimTalking(dropRinging(notes, samples, AUDIO_SAMPLE_RATE), samples, AUDIO_SAMPLE_RATE);
+  const heard = outputToNotes(output, { ...post, monophonic: false });
+  let notes = heard;
+  if (post.monophonic ?? true) notes = trimTalking(dropRinging(pickMelody(heard, post), samples, AUDIO_SAMPLE_RATE), samples, AUDIO_SAMPLE_RATE);
   const t4 = performance.now();
   return {
     notes,
+    heard,
     timing: { decodeMs: t1 - t0, loadMs: t2 - t1, inferMs: t3 - t2, postMs: t4 - t3, audioSeconds: samples.length / 22050 },
   };
 }

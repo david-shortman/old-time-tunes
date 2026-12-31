@@ -8,6 +8,7 @@ const PLACES = [
   { href: '/record', label: 'Record', at: ['/record'], tab: 'tab-record' },
   { href: '/name', label: 'To name', at: ['/name'], tab: 'tab-name' },
   { href: '/mine', label: 'Yours', at: ['/mine', '/tune'], tab: 'tab-tunes' },
+  { href: '/chords', label: 'Chords', at: ['/chords'], tab: 'tab-tunes' },
   { href: '/', label: 'All tunes', at: ['/'], tab: 'tab-tunes' },
 ];
 
@@ -29,6 +30,7 @@ export function SiteNav() {
           <Link href="/mine">Yours</Link>
           <Link href="/name">{toName}</Link>
           <Link href="/new">Add a file</Link>
+          <Link href="/chords">Chords</Link>
           {editor && <Link href="/desk">Desk</Link>}
           <Link href="/record" className="nav-cta">
             Record

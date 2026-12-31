@@ -1,25 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { MAX_AUDIO_BYTES } from '@ot-tunes/library';
-import { getRepository } from '../lib/repository';
+import { keepFile } from '../lib/keep';
 import styles from './page.module.css';
-
-/** How long it plays, asked of the browser itself. */
-const lengthOf = (file: Blob) =>
-  new Promise<number>((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const audio = new Audio();
-    const done = (f: () => void) => {
-      URL.revokeObjectURL(url);
-      f();
-    };
-    audio.preload = 'metadata';
-    audio.onloadedmetadata = () =>
-      done(() => resolve(Number.isFinite(audio.duration) ? audio.duration : 0));
-    audio.onerror = () => done(() => reject(new Error('not a sound file')));
-    audio.src = url;
-  });
 
 /** Bring in recordings made somewhere else. They're kept straight away, then named like any other. */
 export default function AddFiles() {
@@ -33,27 +16,9 @@ export default function AddFiles() {
     let last: string | null = null;
     for (const file of files) {
       try {
-        if (file.size > MAX_AUDIO_BYTES) {
-          wrong.push(`${file.name} is over 25 MB, which is too big.`);
-          continue;
-        }
-        const seconds = await lengthOf(file);
-        const made = await getRepository().create({
-          title: '',
-          status: 'toName',
-          recordedAt: new Date(file.lastModified || Date.now()).toISOString(),
-          aka: [],
-          instrument: 'fiddle',
-          key: '',
-          tags: [],
-          durationSeconds: seconds,
-          transcription: [],
-          audio: file,
-          fileName: file.name,
-        });
-        last = made.id;
-      } catch {
-        wrong.push(`${file.name} isn’t a sound file we can play.`);
+        last = (await keepFile(file)).id;
+      } catch (e) {
+        wrong.push((e as Error).message);
       }
     }
     setProblems(wrong);

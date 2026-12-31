@@ -12,7 +12,7 @@ Dev logs: [Old Time Tunes Dev Log](https://dev.to/davidshortman) on dev.to.
 
 | project | path | what it is |
 | --- | --- | --- |
-| `ott-app` | `apps/ott-app` | Next.js app: the library (search, follow along, loop), add a recording (transcribe, tidy notes, describe, save), tune pages with autosaving edits |
+| `ott-app` | `apps/ott-app` | Next.js app: the library (search, follow along, loop), add a recording (transcribe, tidy notes, describe, save), tune pages with autosaving edits, and a key and chord chart for any recording ([how](docs/key-and-chords.md)) |
 | `ott-react-playback` | `libs/react/playback` | React player + timeline editor (fingering, waveform comparison, beat grid, note editing) |
 | `ott-notes` | `libs/ts/notes` | the shared `OTTNote` type |
 | `ott-library` | `libs/ts/library` | tune data model, storage interface (IndexedDB today), search |

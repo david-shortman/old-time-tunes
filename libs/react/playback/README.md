@@ -77,4 +77,7 @@ The `<audio>` element is the master clock when a recording is present; the
 synth is scheduled against it and restarted on seek, speed or mode change.
 Without a recording the AudioContext clock drives playback.
 
+Keys with modes and backup chords (`modal-keys.ts`, `bars.ts`, `chord-chart.ts`) are described in
+[docs/key-and-chords.md](../../../docs/key-and-chords.md).
+
 Storybook: `nx storybook ott-react-playback`.

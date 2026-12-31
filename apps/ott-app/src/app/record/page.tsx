@@ -14,7 +14,9 @@ import {
   spokenTime,
 } from '../lib/repository';
 import { Player } from '../lib/player';
-import { CHUNK_MS, draftLock, useRecorder, type Take } from './use-recorder';
+import { keepTake } from '../lib/keep';
+import { RecordingNow } from './recording-now';
+import { CHUNK_MS, draftLock, useRecorder } from './use-recorder';
 import styles from './record.module.css';
 
 const TUNING_KEY = 'ott-tuning';
@@ -52,32 +54,8 @@ function Recorder() {
     [repo]
   );
 
-  const keep = useCallback(
-    async (
-      take: Omit<Take, 'draftId' | 'cutShort' | 'silent'>,
-      tunedTo?: string
-    ) => {
-      const ext = take.audio.type.includes('mp4') ? 'm4a' : 'webm';
-      return repo.create({
-        title: '',
-        status: 'toName',
-        recordedAt: take.startedAt,
-        aka: [],
-        instrument: 'fiddle',
-        key: '',
-        tuning: tunedTo,
-        tags: [],
-        durationSeconds: take.seconds,
-        transcription: [],
-        audio: take.audio,
-        fileName: `${take.startedAt.slice(0, 19).replace(/:/g, '-')}.${ext}`,
-      });
-    },
-    [repo]
-  );
-
   const rec = useRecorder(drafts, async (take) => {
-    const saved = await keep(take, tuning);
+    const saved = await keepTake(take, tuning);
     setCutShort(take.cutShort);
     setSilent(take.silent);
     setKept(saved);
@@ -104,7 +82,7 @@ function Recorder() {
           if (!lock) return; // still being recorded in another tab
           const got = await drafts.assemble(d.id);
           if (got) {
-            await keep(
+            await keepTake(
               {
                 audio: got.audio,
                 seconds: (got.pieces * CHUNK_MS) / 1000,
@@ -133,7 +111,7 @@ function Recorder() {
       }
     };
     rescue().catch((e: Error) => setMessage(e.message));
-  }, [drafts, keep, reload, repo]);
+  }, [drafts, reload, repo]);
 
   const again = () => {
     if (rec.justEnded()) return;
@@ -144,43 +122,7 @@ function Recorder() {
     void rec.start(tuning);
   };
 
-  if (rec.status === 'recording')
-    return (
-      <main data-full className={`${styles.screen} ${styles.stage}`}>
-        <p className={styles.live}>
-          <span className={styles.dot} aria-hidden />
-          Recording
-        </p>
-        <p className={styles.clock}>{formatDuration(rec.seconds)}</p>
-        <svg
-          className={styles.levels}
-          viewBox="0 0 358 100"
-          role="img"
-          aria-label="Sound level"
-        >
-          {rec.levels.map((v, i) => (
-            <line
-              key={i}
-              x1={4 + i * 10}
-              x2={4 + i * 10}
-              y1={50 - 3 - v * 44}
-              y2={50 + 3 + v * 44}
-            />
-          ))}
-        </svg>
-        <p
-          role="status"
-          className={rec.unheard ? styles.unheard : styles.quiet}
-        >
-          {rec.unheard
-            ? 'We can’t hear anything. Stop, then check the microphone.'
-            : 'Saving as you play. Keep this open.'}
-        </p>
-        <button className={styles.stop} onClick={rec.stop}>
-          Stop
-        </button>
-      </main>
-    );
+  if (rec.status === 'recording') return <RecordingNow rec={rec} />;
 
   if (kept)
     return (
