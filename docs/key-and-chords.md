@@ -120,6 +120,22 @@ so they aren't a fair test of it. The next marked recording will be.
 
 Following "Unknown 2" live, it still ends up with a third part that isn't there.
 
+### First fair test
+
+A tune nobody had looked at before, recorded live at a jam on 2026-12-31 while David tapped 53 "ones" and 6 part starts. The finder ran
+on the sound alone.
+
+| Part starts, David | 16.0 | 34.7 | 54.0 | 72.2 | 91.0 | 109.9 |
+|---|---|---|---|---|---|---|
+| Found | 16.4 | 35.1 | 53.8 | 72.7 | 91.4 | 110.2 |
+
+- **All six within half a second,** and the parts swap in the same order. Ours are named the other way round, because listening began
+  in his B.
+- **He counts bars twice as long:** a "one" every 2.34 s, where we draw a line every 1.17 s. So his eight-bar part is our part played
+  twice.
+- **The lines are about 0.4 s after his taps, all the way through.** That's either us being a beat late or the phone's recording
+  starting later than its clock. Tapping the same tune on playback would tell which.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat
