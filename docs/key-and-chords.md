@@ -185,6 +185,36 @@ matched at a little over 36 and 144: nine-beat phrases, four of them to a time t
 It takes about 40 seconds to notice. It was built on this tune, so another crooked one is needed to test it. It can't help when only one
 part is crooked, or when the extra beats aren't in every phrase. The live chart still rewrites itself a lot on this one.
 
+### Snake River Reel, 4:15 AM: a failure
+
+Followed live, it jumped between parts A to E and David saw no useful chords.
+
+**Parts.** A rough repeat was too easily called a new part. A part past the second now has to earn its place (`ANOTHER_PART`). Replayed as
+if live, against the parts found from the whole recording:
+
+| | Before | Now |
+|---|---|---|
+| Showing the right part, after 45 s | 51% | 74% |
+| Showing a C, D or E part | 38% | 0% |
+
+The other recordings didn't change.
+
+**Chords, the first check against real charts.** [Snake River Reel](https://thesession.org/tunes/12995) and
+[Big Sciota](https://thesession.org/tunes/28141) from The Session, allowing the chart to be up to a bar out, which flatters us:
+
+| | Right | Always playing the home chord |
+|---|---|---|
+| Snake River Reel | 64% | 63% |
+| Big Sciota | 60% | 44% |
+
+**So on Snake River Reel the chords are worth nothing yet.** Its B part goes C G, D, and we never say C. C natural is 0 to 3% of the notes
+heard at the places the chart has a C chord, and the guitar's bass, which we trust most, hardly registers. The band was in tune, within 13 cents
+on every recording that night. Looser settings can't find a chord that isn't in the notes.
+
+**What might:** the written melody, slid along the recording, fits its own tune best of six in both recordings tried, and Big Sciota's B part
+lands on it every time round. The margin is small (7.0 against 6.1 for the next tune), and two is not many. But a tune that's
+recognized could bring its known chords with it.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat

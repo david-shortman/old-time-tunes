@@ -425,6 +425,8 @@ function cut(
 const STAY = 0.25;
 /** How much better the repeats have to match before believing the tune was joined partway through. */
 const JOINED_LATE = 0.07;
+/** What each part past the second has to earn. A third is rare, and a rough repeat of the first easily looks like one. */
+const ANOTHER_PART = 0.1;
 /**
  * With the whole recording to go on there's nothing to hold steady, so the better answer wins, near enough.
  * Not in a waltz, where the made-up ones start wrong without the bigger margin and we have no real one to check.
@@ -654,7 +656,7 @@ export function layOut(
         other / others +
         // when both parts share a last bar, only this tells it from the first
         AT_REST * restsAtEnds(p, bar) -
-        0.05 * Math.max(0, p.known.length - 2) -
+        ANOTHER_PART * Math.max(0, p.known.length - 2) -
         // all else equal, don't throw away what came first
         0.015 * (from / bar)
       );
