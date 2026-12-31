@@ -60,13 +60,19 @@ function along(
   name: string,
   x: Rows,
   stride: number,
-  pad: number
+  pad: number,
+  /** what's been worked out already, by where it is in the tune. Only the ends of a window depend on the window. */
+  known?: { by: Map<number, Float32Array>; from: number; step: number }
 ): Rows {
   const { shape, at } = t[`${name}.weight`];
   const [outs, ins, wide] = shape;
   const add = t[`${name}.bias`].at;
   const count = Math.floor((x.length + 2 * pad - wide) / stride) + 1;
   return Array.from({ length: count }, (_, k) => {
+    const place =
+      known && k > 0 && k < count - 1 ? known.from + k * known.step : null;
+    const before = place !== null && known?.by.get(place);
+    if (before) return before;
     const out = new Float32Array(add);
     for (let w = 0; w < wide; w++) {
       const row = x[k * stride + w - pad];
@@ -78,6 +84,8 @@ function along(
         out[o] += sum;
       }
     }
+    if (known) for (let o = 0; o < outs; o++) out[o] = Math.max(0, out[o]);
+    if (place !== null) known?.by.set(place, out);
     return out;
   });
 }
@@ -129,12 +137,18 @@ export function startsAt(
   });
   const heard = seen.map((row) => relu(dense(t, 'e', row)));
   const silent = relu(dense(t, 'e', new Float32Array(24)));
+  const known = [0, 1, 2].map(() => new Map<number, Float32Array>());
   return places.map((place) => {
     let x: Rows = Array.from(
       { length: LOOKS },
       (_, i) => heard[place - LOOKS_BACK + i] ?? silent
     );
-    for (let c = 0; c < 3; c++) x = along(t, `c.${c}`, x, 2, 1).map(relu);
+    for (let c = 0; c < 3; c++)
+      x = along(t, `c.${c}`, x, 2, 1, {
+        by: known[c],
+        from: place,
+        step: 2 ** (c + 1),
+      });
     const wide = x[0].length;
     const flat = new Float32Array(wide * x.length);
     x.forEach((row, k) => row.forEach((v, h) => (flat[h * x.length + k] = v)));

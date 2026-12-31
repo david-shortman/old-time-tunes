@@ -230,33 +230,33 @@ Published results for chords from melody on this collection run from about 58 to
 
 **Where parts begin, against David's taps** (never used in training; eight runs of each recording with the notes shaken by 2 ms):
 
-| Within 0.35 s | Rules | Now |
-|---|---|---|
-| 3:34 | 33% | 83% |
-| 3:45 | 80% | 90% |
-| 3:54 | 0% | 100% |
-| 4:01, crooked (not used there) | 46% | 46% |
-| Unknown 2 | 38% | 71% |
-| Unknown 1 | 0% | 0% |
-| **Average** | **33%** | **65%** |
+| Of the changes David tapped | Rules, within 0.35 s | Now | Rules, within 0.8 s | Now |
+|---|---|---|---|---|
+| 3:34 | 33% | 83% | 100% | 100% |
+| 3:45 | 80% | 100% | 100% | 100% |
+| 3:54 | 0% | 100% | 80% | 100% |
+| 4:01, crooked (the network isn't used) | 46% | 61% | 90% | 100% |
+| Unknown 2 | 38% | 72% | 75% | 100% |
+| Unknown 1 | 0% | 0% | 0% | 83% |
+| **Average** | **33%** | **69%** | **74%** | **97%** |
 
-The first version of this looked better than it was: one training run in two put 3:34 a bar out. It needed to see more of the tune on either side. How sure it must be before it moves the bars was set
-with these recordings in view, though anything from 0.7 to 5 gives the same average.
+"Now" includes listening nine times over, below. The network itself was chosen on written tunes, without these. But two later choices were made with them in view: how sure it must be before moving the bars
+(anything from 0.7 to 5 gave the same average), and letting each time through a part vote as well as all of them together, which is what mended Unknown 1. **So the next
+new recording is the real test.** The first version also looked better than it was: one training run in two put 3:34 a bar out, until the network was shown more of the tune on either side.
 
-**One real tune's chords.** Snake River Reel's A part, from the 4:15 AM recording, against the composer's group's chart: 72% of half bars right,
-where the rules got 53% and playing D throughout gets 56%. That's the average of eight runs with the notes shaken by 2 ms. They ranged from 6 of 16
-to all 16, so it still hangs too much on small differences in timing. One part of one tune, too.
+**One real tune's chords.** Snake River Reel's A part, from the 4:15 AM recording, against the composer's group's chart: 98% of half bars right, averaged over six runs
+with the notes shaken. The rules got 53%, and playing D throughout gets 56%. It's one part of one tune, and it was looked at often while this was being built.
 The B part played that night isn't the one on the chart (it climbs from D where the chart comes down from C), so it can't be scored.
 
-**Steadier.** A finished recording is now worked out nine times with its notes shaken by up to 6 ms, and the version most of them agree on is kept
-(`settle.ts`). On that same A part it takes the average from 73% to 96%. It adds a few seconds.
+**Steadier.** A finished recording is worked out nine times with its notes shaken by up to 6 ms, and the version most of them agree on is kept
+(`settle.ts`). On that A part a single listen averages 82%. It takes two to four seconds on a fast computer, so longer on a phone.
 
 **Live**, replaying the recordings as if they were happening, after the first 45 seconds:
 
 | | Right part, before | Now | Switches now (real ones) |
 |---|---|---|---|
 | 3:34 | 95% | 99% | 4 (4) |
-| 3:45 | 87% | 96% | 7 (4) |
+| 3:45 | 87% | 95% | 5 (4) |
 | 3:54 | 93% | 99% | 3 (3) |
 | 4:01, crooked | 80% | 83% | 19 (5) |
 

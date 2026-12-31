@@ -129,6 +129,8 @@ const SENSE = {
   furthest: 12,
   /** how much likelier the new place has to be, as a power of e */
   plainly: 5,
+  /** what each time through says by itself, against all of them together */
+  alone: 1,
   /** live, the bars stay where they are unless another place is this much likelier again */
   stay: 5,
   /** seconds of quiet that mean someone then started a tune, and how much likelier that makes the top of it */
@@ -240,13 +242,26 @@ function startsRight(
     const from = whole
       .filter((s) => s.label === label)
       .map((s) => s.from - back);
-    const score = startsAt(
-      pooled(rows, from, back + 64 + LOOKS_ON + furthest),
-      moves.map((m) => back + m)
-    );
-    softmax(score).forEach(
-      (p, i) => (likely[i] += Math.sqrt(from.length) * Math.log(p + 1e-3))
-    );
+    const look = (at: number[]) =>
+      softmax(
+        startsAt(
+          pooled(rows, at, back + 64 + LOOKS_ON + furthest),
+          moves.map((m) => back + m)
+        )
+      );
+    // all the times through together, and then each by itself: together they're clearer, unless the beat wandered
+    const each = from.map((f) => look([f]));
+    look(from).forEach((p, i) => {
+      likely[i] += Math.sqrt(from.length) * Math.log(p + 1e-3);
+      // by itself it's rougher, so a place gets credit from its neighbours too
+      for (const alone of each)
+        likely[i] +=
+          (SENSE.alone / Math.sqrt(from.length)) *
+          Math.log(
+            ((alone[i - 1] ?? 0) + 2 * alone[i] + (alone[i + 1] ?? 0)) / 4 +
+              1e-2
+          );
+    });
   }
   const { before } = choice ?? {};
   // quiet, then a tune: they'll have begun at the beginning, give or take a pickup
