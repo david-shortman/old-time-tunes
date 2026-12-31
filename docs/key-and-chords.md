@@ -97,15 +97,28 @@ Nobody has checked its chords for this tune against what was played.
 | | Before | Now |
 |---|---|---|
 | **Sail Away Ladies,** 0:53, partial | Bars 1.4 s long, no parts at all | Bars 0.98 s long, A A B B A A |
-| **Unnamed,** 1:28, noise partway through | Everything after 45 s thrown away | All of it used, bars right, but A and B run together and parts start a bar late |
+| **Unnamed,** 1:28, noise partway through | Everything after 45 s thrown away | All of it used, and parts that change where a player says they do, a bar or two late |
 
 - **Tempo:** guessed from one melody line it was 40% out on the first and 5% out on the second, and 5% is several bars by the end.
   It's now checked against everyone's playing (`agreedStep` in `bars.ts`).
 - **Talking:** `trimTalking` took a noisy stretch for speech and dropped it and all the music after it. It now only trims the ends,
   and never more than 15 seconds.
-- **Marked by a player:** David put part endings in the unnamed one at 0:26 and 0:43. Eight-bar pieces lined up from there change
-  family at 26.0 and 43.4 s, as an A A B B tune would. Its two parts score 0.22 to 0.53 within and 0.14 to 0.48 across, so telling
-  them apart will take expecting A A B B, not only comparing.
+
+### Checked against a player's marks
+
+David marked where parts end in two recordings he couldn't name.
+
+| | He marked | Found |
+|---|---|---|
+| "Unknown", 1:28, noise partway through | 0:26, 0:43 | 27.9, 45.4 s |
+| "Unknown 2", 1:36, joined partway | 0:08, 0:31, 0:55 | 8.2, 31.9, 55.5 s |
+
+What got there was supposing the tune goes the usual way (`follow` in `bars.ts`): try every starting point with each turn of
+A A B B and A B, let parts slide a little, and keep whichever separates the two parts best. It competes with the free search, with
+a small head start, so other shapes still win when they fit clearly better. These two recordings were also what it was built on,
+so they aren't a fair test of it. The next marked recording will be.
+
+Following "Unknown 2" live, it still ends up with a third part that isn't there.
 
 ## What this rests on
 

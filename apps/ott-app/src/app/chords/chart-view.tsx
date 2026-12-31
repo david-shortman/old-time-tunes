@@ -114,7 +114,7 @@ export function ChartView({ chart, tuneKey, url, byHand, onChange }: Props) {
     label === ''
       ? 'The tune'
       : label === 'Start'
-      ? 'Before the tune starts'
+      ? 'Before the first whole part'
       : label === 'End'
       ? 'The ending'
       : `${label} part`;

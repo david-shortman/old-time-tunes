@@ -4,6 +4,8 @@ import { estimateTempo } from './music';
 import { pitchClass } from './modal-keys';
 
 const FPS = 100;
+/** The quickest running note to believe, in seconds: a bar of eight in 0.84. */
+const QUICKEST = 0.105;
 
 /** The most common step between notes that isn't rare: the running notes of the tune, in seconds. */
 function runningNote(melody: ReadonlyArray<OTTNote>): number {
@@ -84,7 +86,10 @@ export function followPulse(
   heard: ReadonlyArray<OTTNote>
 ): number[] {
   if (melody.length < 4) return melody.map((n) => n.startTimeSeconds);
-  const step = agreedStep(runningNote(melody), heard) * FPS;
+  let running = agreedStep(runningNote(melody), heard);
+  // nobody plays bars this short: it's counting twice for each note
+  if (running < QUICKEST) running *= 2;
+  const step = running * FPS;
   const from = melody[0].startTimeSeconds - 0.05;
   const last = melody[melody.length - 1];
   const length =
@@ -359,6 +364,70 @@ const STAY = 0.25;
 const JOINED_LATE = 0.07;
 const AT_REST = 0.06;
 
+/** How old-time tunes usually go, from wherever the listening began. */
+const FORMS = ['AABB', 'ABBA', 'ABAB'];
+/** How far a part may slide from where it's due, in running notes, as players push and drag. */
+const SLIDE = 5;
+/** A head start for going the usual way, since most tunes do. */
+const USUAL_WAY = 0.05;
+
+const goesTheUsualWay = (turns: ReadonlyArray<{ part: number }>) =>
+  FORMS.some((form) =>
+    turns.every(
+      ({ part }, i) => part === (form[i % form.length] === form[0] ? 0 : 1)
+    )
+  );
+
+/**
+ * Suppose the tune goes the usual way from here, and see where each part would fall. Two parts over the same chords
+ * can be too alike to tell apart one by one, but across a whole tune the pattern shows.
+ */
+function follow(
+  alike: Alike,
+  end: number,
+  from: number,
+  size: number,
+  form: string
+): ReturnType<typeof cut> & { apart: number } {
+  const turns: { part: number; from: number; length: number }[] = [];
+  let [same, sames, other, others] = [0, 0, 0, 0];
+  let due = from;
+  for (let i = 0; due + size * 0.75 <= end; i++) {
+    const part = form[i % form.length] === form[0] ? 0 : 1;
+    const like = turns.filter((t) => t.part === part).slice(-3);
+    const unlike = turns.filter((t) => t.part !== part).slice(-3);
+    let start = due;
+    let best = -Infinity;
+    const slide = i ? SLIDE : 0;
+    for (let off = -slide; off <= slide; off++) {
+      const fit =
+        like.reduce((sum, t) => sum + alike(t.from, due + off, size), 0) /
+          (like.length || 1) -
+        0.004 * Math.abs(off);
+      if (fit > best) [best, start] = [fit, due + off];
+    }
+    for (const t of like)
+      [same, sames] = [same + alike(t.from, start, size), sames + 1];
+    for (const t of unlike)
+      [other, others] = [other + alike(t.from, start, size), others + 1];
+    const last = turns[turns.length - 1];
+    if (last) last.length = start - last.from;
+    turns.push({ part, from: start, length: size });
+    due = start + size;
+  }
+  const known = [0, 1].flatMap((part) => {
+    const first = turns.find((t) => t.part === part);
+    return first ? [{ first: first.from, length: size as number | null }] : [];
+  });
+  return {
+    turns,
+    known,
+    next: due,
+    repeats: 0,
+    apart: sames > 1 && others > 1 ? same / sames - other / others : 0,
+  };
+}
+
 /** Where the bars and parts fall. Anything in `choice` was settled by a person and isn't questioned. */
 export function layOut(
   melody: ReadonlyArray<OTTNote>,
@@ -468,6 +537,21 @@ export function layOut(
       .flatMap((x) => Array.from({ length: 8 }, (_, k) => (x % bar) + k * bar))
       .filter((from) => slots.length - from > 24 * bar)
       .map(at);
+    const usual = Array.from({ length: 8 * bar }, (_, from) => from)
+      .filter((from) => slots.length - from > 24 * bar)
+      .flatMap((from) =>
+        FORMS.map((form) => ({
+          barLength: bar,
+          firstBar: from,
+          parts: follow(alike, slots.length, from, 8 * bar, form),
+        }))
+      )
+      .sort((a, b) => b.parts.apart - a.parts.apart);
+    tries.push(...usual.slice(0, 12));
+    // the one it was following a moment ago, however good, has to stay in the running
+    tries.push(
+      ...usual.filter((t) => Math.abs(t.firstBar - held) < 2).slice(0, 2)
+    );
     /** how much more alike the repeats are than parts that differ, all the way through */
     const worth = ({ firstBar: from, parts: p }: typeof best) => {
       let [same, sames, other, others] = [0, 0, 0, 0];
@@ -481,6 +565,7 @@ export function layOut(
       // one repeat is no evidence: anything can happen once
       if (!p || sames < 3 || others < 3) return 0;
       return (
+        (goesTheUsualWay(p.turns) ? USUAL_WAY : 0) +
         same / sames -
         other / others +
         // when both parts share a last bar, only this tells it from the first
@@ -490,7 +575,12 @@ export function layOut(
         0.015 * (from / bar)
       );
     };
-    const now = held >= 0 && slots.length - held > 24 * bar ? at(held) : was;
+    const now =
+      held >= 0 && slots.length - held > 24 * bar
+        ? tries
+            .filter((t) => Math.abs(t.firstBar - held) < 2)
+            .reduce((a, t) => (worth(t) > worth(a) ? t : a), at(held))
+        : was;
     const better = tries.reduce((a, t) => (worth(t) > worth(a) ? t : a), now);
     if (!worth(better)) return was;
     return worth(better) > worth(now) + JOINED_LATE ? better : now;
