@@ -76,6 +76,12 @@ describe('trimTalking', () => {
   it('keeps a faint phrase that holds its notes: someone singing the start', () => {
     expect(trim([...faint(1.2), ...tune], with_((t) => (t < 1.5 ? 57 : 54)))).toHaveLength(13);
   });
+  it('keeps music that comes back after something that passes for talking', () => {
+    // a noisy stretch in the middle of a jam, then the tune goes on
+    const later = tune.slice(0, 5).map((n) => ({ ...n, startTimeSeconds: n.startTimeSeconds + 4.5 }));
+    const sound = sounding(10, (t) => (t > 5.6 && t < 7.4 ? sliding(t) : 69));
+    expect(trim([...tune, ...faint(6.1), ...later], sound)).toHaveLength(18);
+  });
   it('keeps quick playing before a pause', () => {
     const pickup = [69, 71, 73].map((p, i) => note(p, 1 + i * 0.14, 0.13));
     expect(trim([...pickup, ...tune], with_(sliding))).toHaveLength(11);

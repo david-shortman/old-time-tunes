@@ -23,6 +23,58 @@ function runningNote(melody: ReadonlyArray<OTTNote>): number {
   return run;
 }
 
+/** How well a step fits everyone's playing: whether notes keep starting 1, 2, 4 and 8 steps after other notes. */
+function stepFit(heard: ReadonlyArray<OTTNote>): (seconds: number) => number {
+  const end = heard.reduce((m, n) => Math.max(m, n.startTimeSeconds), 0) + 0.5;
+  const starts = new Float64Array(Math.ceil(end * FPS));
+  for (const n of heard) {
+    const at = n.startTimeSeconds * FPS;
+    for (let f = Math.max(0, Math.ceil(at - 4)); f <= at + 4; f++)
+      if (f < starts.length)
+        starts[f] += n.amplitude * Math.exp(-(((f - at) / 1.5) ** 2) / 2);
+  }
+  let usual = 0;
+  starts.forEach((v, i) => {
+    starts[i] = Math.min(1.5, v); // a strummed chord is one start, not six
+    usual += starts[i] / starts.length;
+  });
+  starts.forEach((v, i) => (starts[i] = v - usual));
+  const after = (lag: number) => {
+    const whole = Math.floor(lag);
+    const part = lag - whole;
+    let sum = 0;
+    for (let i = 0; i + whole + 1 < starts.length; i++)
+      sum +=
+        starts[i] *
+        ((1 - part) * starts[i + whole] + part * starts[i + whole + 1]);
+    return sum / Math.max(1, starts.length - whole);
+  };
+  return (seconds) =>
+    [1, 2, 4, 8].reduce((sum, k) => sum + after(seconds * k * FPS), 0);
+}
+
+/**
+ * Check the tune's running note against everyone's playing. One line picked out of a jam can suggest a pace nobody is
+ * playing at, and then no bar or part can come out right.
+ */
+function agreedStep(run: number, heard: ReadonlyArray<OTTNote>): number {
+  const fit = stepFit(heard);
+  let best = run;
+  let most = -Infinity;
+  for (let step = 0.1; step < 0.32; step *= 1.01) {
+    const f = fit(step);
+    if (f > most) [best, most] = [step, f];
+  }
+  // half or double is the same pace counted differently, and the tune knows better which. Everyone together knows the
+  // exact pace better: a few percent out is several bars by the end.
+  const same = [0.5, 1, 2].find((x) => Math.abs((best * x) / run - 1) < 0.08);
+  const mine = Math.max(...[0.98, 1, 1.02].map((x) => fit(run * x)));
+  if (mine > most * 0.8) return run;
+  if (same) return best * same;
+  if (mine > most * 0.6) return run;
+  return best > 0.21 ? best / 2 : best; // eight to a bar, and a bar is a second or so at a jam
+}
+
 /**
  * When each running note falls, played or held, following the player as they push and drag. The cheapest path
  * through the starts of notes that keeps an even step. After Ellis, "Beat Tracking by Dynamic Programming", 2007.
@@ -32,7 +84,7 @@ export function followPulse(
   heard: ReadonlyArray<OTTNote>
 ): number[] {
   if (melody.length < 4) return melody.map((n) => n.startTimeSeconds);
-  const step = runningNote(melody) * FPS;
+  const step = agreedStep(runningNote(melody), heard) * FPS;
   const from = melody[0].startTimeSeconds - 0.05;
   const last = melody[melody.length - 1];
   const length =

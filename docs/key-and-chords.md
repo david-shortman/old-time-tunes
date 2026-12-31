@@ -92,6 +92,21 @@ Big Sciota, 2:04, recorded on an iPhone at a jam, joined partway, 2026-12-31. On
 
 Nobody has checked its chords for this tune against what was played.
 
+### Two more, the same night
+
+| | Before | Now |
+|---|---|---|
+| **Sail Away Ladies,** 0:53, partial | Bars 1.4 s long, no parts at all | Bars 0.98 s long, A A B B A A |
+| **Unnamed,** 1:28, noise partway through | Everything after 45 s thrown away | All of it used, bars right, but A and B run together and parts start a bar late |
+
+- **Tempo:** guessed from one melody line it was 40% out on the first and 5% out on the second, and 5% is several bars by the end.
+  It's now checked against everyone's playing (`agreedStep` in `bars.ts`).
+- **Talking:** `trimTalking` took a noisy stretch for speech and dropped it and all the music after it. It now only trims the ends,
+  and never more than 15 seconds.
+- **Marked by a player:** David put part endings in the unnamed one at 0:26 and 0:43. Eight-bar pieces lined up from there change
+  family at 26.0 and 43.4 s, as an A A B B tune would. Its two parts score 0.22 to 0.53 within and 0.14 to 0.48 across, so telling
+  them apart will take expecting A A B B, not only comparing.
+
 ## What this rests on
 
 | Step | From |

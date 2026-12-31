@@ -189,6 +189,9 @@ export function holdsPitch(samples: Float32Array, sampleRate: number, from: numb
   return voiced ? held / voiced : 0;
 }
 
+/** seconds */
+const LONGEST_TALK = 15;
+
 /**
  * Leave out talking before the tune ("this one's called...") and after it. To the listening model, speech is a run
  * of short, faint notes with a pause between it and the playing. A sung or timid phrase can look the same, so a
@@ -210,10 +213,15 @@ export function trimTalking(notes: ReadonlyArray<OTTNote>, samples: Float32Array
     median(p.map((n) => n.durationSeconds)) < 0.2 &&
     median(p.map((n) => n.amplitude)) < loud * 0.85 &&
     holdsPitch(samples, sampleRate, p[0].startTimeSeconds, end(p[p.length - 1])) < 0.5;
-  let from = tune;
-  while (from > 0 && !talking(parts[from - 1])) from--;
-  let to = tune;
-  while (to < parts.length - 1 && !talking(parts[to + 1])) to++;
+  // Only what's before the first music and after the last can be talking about it, and nobody introduces a tune for
+  // long. In a noisy jam a stretch of playing can pass for speech, and must not take everything beyond it along.
+  let from = 0;
+  while (from < tune && talking(parts[from])) from++;
+  if (from && parts[from][0].startTimeSeconds - parts[0][0].startTimeSeconds > LONGEST_TALK) from = 0;
+  let to = parts.length - 1;
+  while (to > tune && talking(parts[to])) to--;
+  const last = parts[parts.length - 1];
+  if (end(last[last.length - 1]) - end(parts[to][parts[to].length - 1]) > LONGEST_TALK) to = parts.length - 1;
   return parts.slice(from, to + 1).flat();
 }
 
