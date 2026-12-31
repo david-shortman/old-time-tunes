@@ -30,10 +30,11 @@ Through the real page, with sound (`tools/explore/chords.mjs`, five tunes each):
 | With a guitar | 4 of 5 | 3 of 5 | 93% | 52% |
 | Crooked | 5 of 5 | 5 of 5 | 65% | 61% |
 | Waltz | 5 of 5 | 5 of 5 | 63% | 55% |
-| A quarter tone off pitch | **0 of 5** | 2 of 5 | 3% | 51% |
+| A quarter tone off pitch | 5 of 5 (was 0) | 5 of 5 | 72% (was 3%) | 51% |
 
 - **About one chord in four is wrong on a bare fiddle.** The made-up tunes are woven around their chords, so expect worse.
-- **Off-pitch recordings fail,** sometimes while saying "pretty sure". Nothing corrects for tuning yet.
+- **Off-pitch recordings** used to fail every time. A finished recording's tuning is now measured, corrected, and listened to again
+  (`off-pitch.ts`), which takes twice as long for those. Live listening doesn't do this yet, and one a whole semitone off still gets the wrong key.
 - **No sixth or seventh in the tune** means major and mixolydian, or dorian and minor, can't be told apart. The page says so.
 - **After the extra beats in a crooked part,** the bar lines are off until the next part.
 - Relative keys (E minor and G major) are the usual mix-up.
