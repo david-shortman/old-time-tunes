@@ -157,6 +157,18 @@ chart rewrites itself more than it should.
 Taps were less even while the phone was also listening (37 ms off a steady beat against 25, and one 350 ms late while the listener
 loaded), so don't read much into differences smaller than that.
 
+### 3:54 AM, a fair one
+
+G major, five part changes. The version on the phone, from before `asLateAsItCan`, scored 5 of 5 live within 1.2 s, about 0.7 to 1 s early
+(the first came before it could know there were two parts, so call it 4). Then the newer rule was tried on it without tuning:
+
+| | Before the rule | With it |
+|---|---|---|
+| Live, replayed three times, once settled | mostly 0.8 to 1.3 s off | half within 0.2 s, the rest 0.5 to 0.7 |
+| Finished recording, middle error | 0.37 s early | 0.77 s late |
+
+So it helps live and overshoots a little on a finished recording.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat
