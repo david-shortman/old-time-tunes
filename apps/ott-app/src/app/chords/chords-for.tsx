@@ -10,11 +10,12 @@ import {
   findKey,
   findKeyFromMarks,
   keyName,
-  listen,
+  settle,
   readKey,
   sameChord,
   sameKey,
   type KeyGuess,
+  type Listened,
   type ModalKey,
 } from '@old-time-tunes/ott-react-playback';
 import { getRepository, spokenTime } from '../lib/repository';
@@ -131,13 +132,26 @@ export function ChordsFor({ id }: { id: string }) {
     void find();
   }, [ready, find, notes, audio]);
 
-  const heard = useMemo(
-    () =>
-      notes && notes.melody.length >= ENOUGH_NOTES
-        ? listen(notes.melody, notes.heard)
-        : null,
-    [notes]
-  );
+  const [heard, setHeard] = useState<Listened | null>(null);
+  const [settling, setSettling] = useState(false);
+  useEffect(() => {
+    setHeard(null);
+    if (!notes || notes.melody.length < ENOUGH_NOTES) return;
+    let gone = false;
+    setSettling(true);
+    settle(
+      notes.melody,
+      notes.heard,
+      () => new Promise((next) => setTimeout(next, 0))
+    )
+      .then((l) => !gone && setHeard(l))
+      .catch((e: Error) => !gone && setProblem(e.message))
+      .finally(() => !gone && setSettling(false));
+    return () => {
+      gone = true;
+      setSettling(false);
+    };
+  }, [notes]);
   const guessed = useMemo(
     () => (heard ? findKey(heard, changes.layout) : null),
     [heard, changes.layout]
@@ -192,7 +206,8 @@ export function ChordsFor({ id }: { id: string }) {
       />
     );
 
-  const busy = listener.downloading || listener.listening !== null;
+  const listening = listener.downloading || listener.listening !== null;
+  const busy = listening || settling;
   const used = chart
     ? chart.parts
         .flatMap((p) => p.cells.map((c) => c.chord))
@@ -216,7 +231,11 @@ export function ChordsFor({ id }: { id: string }) {
       {(busy || !chart) && (
         <section className={styles.card}>
           <h2>{busy ? 'Finding the key and chords' : 'Listen to this one'}</h2>
-          <ListenerProgress listener={listener} />
+          {settling && !listening ? (
+            <p role="status">Working out the bars and parts…</p>
+          ) : (
+            <ListenerProgress listener={listener} />
+          )}
           {!busy && (
             <>
               {problem ? (

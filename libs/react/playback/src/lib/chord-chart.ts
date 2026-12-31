@@ -130,7 +130,7 @@ const SENSE = {
   /** how much likelier the new place has to be, as a power of e */
   plainly: 5,
   /** live, the bars stay where they are unless another place is this much likelier again */
-  stay: 1.5,
+  stay: 5,
   /** seconds of quiet that mean someone then started a tune, and how much likelier that makes the top of it */
   quiet: 0.4,
   fromTheTop: 4,

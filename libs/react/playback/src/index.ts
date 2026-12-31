@@ -37,7 +37,14 @@ export {
   placeAt,
   sameChord,
 } from './lib/chord-chart';
-export type { ByHand, Cell, Chart, ChartPart, Chord } from './lib/chord-chart';
+export type {
+  ByHand,
+  Cell,
+  Chart,
+  ChartPart,
+  Chord,
+  Listened,
+} from './lib/chord-chart';
 export { countOf } from './lib/bars';
 export type { Layout, LayoutChoice } from './lib/bars';
 export { lookAhead } from './lib/look-ahead';
@@ -48,3 +55,4 @@ export { addMark, findKeyFromMarks, marksAsText } from './lib/marks';
 export type { Mark, MarkKind } from './lib/marks';
 export { Follower } from './lib/follower';
 export type { Understood } from './lib/follower';
+export * from './lib/settle';

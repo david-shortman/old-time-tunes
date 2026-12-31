@@ -425,6 +425,9 @@ function cut(
 const STAY = 0.25;
 /** How much better the repeats have to match before believing the tune was joined partway through. */
 const JOINED_LATE = 0.07;
+/** Live, how much of a part has to be heard, and how much better it has to fit, before calling it one we didn't expect. */
+const EARLY_BARS = 4;
+const PLAINLY_ANOTHER = 0.15;
 /** What each part past the second has to earn. A third is rare, and a rough repeat of the first easily looks like one. */
 const ANOTHER_PART = 0.1;
 /**
@@ -755,13 +758,27 @@ export function layOut(
     const left = slots.length - parts.next;
     if (left > barLength / 4) {
       // stopped partway through a part, or tagged an ending on
-      const again =
+      const much = parts.known.map(({ first }) =>
         left > barLength * 1.5
-          ? parts.known.findIndex(
-              ({ first }) =>
-                alike(parts.next, first, left - barLength / 2) > ALIKE
-            )
-          : -1;
+          ? alike(parts.next, first, left - barLength / 2)
+          : 0
+      );
+      let again = much.findIndex((m) => m > ALIKE);
+      if (choice.live && again >= 0) {
+        // a few notes in, almost anything could be coming round. Go by how tunes run until it plainly isn't that.
+        again = much.indexOf(Math.max(...much));
+        const usual = nextPart(
+          parts.turns.map(({ part }) => LABELS[part] ?? '?')
+        );
+        const expected = usual ? LABELS.indexOf(usual) : -1;
+        if (
+          expected >= 0 &&
+          expected !== again &&
+          (left < barLength * EARLY_BARS ||
+            much[again] - (much[expected] ?? 0) < PLAINLY_ANOTHER)
+        )
+          again = -1;
+      }
       sections.push({
         label: again >= 0 ? LABELS[again] : 'End',
         from: parts.next,

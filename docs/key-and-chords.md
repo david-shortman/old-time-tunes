@@ -247,6 +247,22 @@ where the rules got 53% and playing D throughout gets 56%. That's the average of
 to all 16, so it still hangs too much on small differences in timing. One part of one tune, too.
 The B part played that night isn't the one on the chart (it climbs from D where the chart comes down from C), so it can't be scored.
 
+**Steadier.** A finished recording is now worked out nine times with its notes shaken by up to 6 ms, and the version most of them agree on is kept
+(`settle.ts`). On that same A part it takes the average from 73% to 96%. It adds a few seconds.
+
+**Live**, replaying the recordings as if they were happening, after the first 45 seconds:
+
+| | Right part, before | Now | Switches now (real ones) |
+|---|---|---|---|
+| 3:34 | 95% | 99% | 4 (4) |
+| 3:45 | 87% | 96% | 7 (4) |
+| 3:54 | 93% | 99% | 3 (3) |
+| 4:01, crooked | 80% | 83% | 19 (5) |
+
+Changes on 3:45 and 3:54 used to show half a second to a second and a half early. Now it's 0.1 to 0.2 s, apart from one at 0.6 s. The gain in naming came from not guessing which part has begun until
+four bars of it have been heard, or it plainly isn't the one expected. How firmly the bars stay put was chosen on these same recordings, so
+new ones will do less well.
+
 **Not better:** our made-up tunes. They're random notes that suit a chord, and don't begin and end the way tunes do. Chords there are about where they were, a little lower with a guitar.
 
 ## Tapping along
