@@ -56,3 +56,4 @@ export type { Mark, MarkKind } from './lib/marks';
 export { Follower } from './lib/follower';
 export type { Understood } from './lib/follower';
 export * from './lib/settle';
+export * from './lib/same-tune';

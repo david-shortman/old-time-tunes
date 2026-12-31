@@ -266,6 +266,19 @@ new ones will do less well.
 
 **Not better:** our made-up tunes. They're random notes that suit a chord, and don't begin and end the way tunes do. Chords there are about where they were, a little lower with a guitar.
 
+## Knowing a tune again
+
+When a finished recording plainly matches a named one on the same device, the page says "Sounds like …" and links to it (`same-tune.ts`, `sounds-like.tsx`). It
+compares beat by beat, in any key, allowing for beats dropped or added. Nothing leaves the phone.
+
+Nine jam recordings were each cut in two, and the second half had to find its own first half (the tune's notes only) among those nine and sixty made-up tunes. The best match was right for
+7 of 9. Speaking only when it's sure, it names 6 and is never wrong, though how sure is sure was set on these. The two halves are the same
+players in the same minute, so **another night with other players will be harder, and hasn't been tried.** Through the real app
+(`tools/explore/same-tune.mjs`): two jams named, both known again, two other tunes left alone.
+
+A library of published tunes would do more, but none could be used here: The Session [forbids processing its data with AI language
+tools](https://github.com/adactio/TheSession-data/blob/main/LICENSE.md), and the New Hampshire Country Dance collection's site turns away Anthropic's crawlers. Both are questions a person could put to them.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat

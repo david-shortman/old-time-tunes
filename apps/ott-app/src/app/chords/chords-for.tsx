@@ -25,6 +25,7 @@ import { stringsOf } from '../tune/how-its-played';
 import { BarLines } from './bar-lines';
 import { ChartView } from './chart-view';
 import { KeyCard } from './key-card';
+import { SoundsLike } from './sounds-like';
 import { TapAlong } from './tap-along';
 import {
   keepChanges,
@@ -270,6 +271,7 @@ export function ChordsFor({ id }: { id: string }) {
 
       {chart && found && heard && key && capo && (
         <>
+          <SoundsLike id={id} title={tune.title} heard={heard} />
           <KeyCard
             chosen={key}
             by={changes.key ? 'hand' : told ? 'library' : 'us'}
