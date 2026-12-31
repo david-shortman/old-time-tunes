@@ -186,7 +186,9 @@ matched at a little over 36 and 144: nine-beat phrases, four of them to a time t
 It takes about 40 seconds to notice. It was built on this tune, so another crooked one is needed to test it. It can't help when only one
 part is crooked, or when the extra beats aren't in every phrase. The live chart still rewrites itself a lot on this one.
 
-### Snake River Reel, 4:15 AM: a failure
+### Spotted Pony, 4:15 AM: a failure
+
+First taken for Snake River Reel. David put the right name to it the next day.
 
 Followed live, it jumped between parts A to E and David saw no useful chords.
 
@@ -200,8 +202,7 @@ if live, against the parts found from the whole recording:
 
 The other recordings didn't change.
 
-**Chords.** Checked against the chart from [the composer's local dance group](https://childgrove.org/images/pdf/Snake_River_Reel2.pdf),
-the chords were no better than playing D throughout. See the next section for what came of that.
+**Chords.** No better than playing D throughout. See the next section for what came of that.
 
 (An earlier version of this page used charts from The Session. Its data [may not be processed with AI language
 tools](https://github.com/adactio/TheSession-data/blob/main/LICENSE.md), which is how this page was written, so those numbers are gone.)
@@ -244,12 +245,16 @@ Published results for chords from melody on this collection run from about 58 to
 (anything from 0.7 to 5 gave the same average), and letting each time through a part vote as well as all of them together, which is what mended Unknown 1. **So the next
 new recording is the real test.** The first version also looked better than it was: one training run in two put 3:34 a bar out, until the network was shown more of the tune on either side.
 
-**One real tune's chords.** Snake River Reel's A part, from the 4:15 AM recording, against the composer's group's chart: 98% of half bars right, averaged over six runs
-with the notes shaken. The rules got 53%, and playing D throughout gets 56%. It's one part of one tune, and it was looked at often while this was being built.
-The B part played that night isn't the one on the chart (it climbs from D where the chart comes down from C), so it can't be scored.
+**One real tune's chords.** Spotted Pony, from the 4:15 AM recording, against the [Pegram Jam chart](http://www.pegramjam.com/documents/PegramJamChordCharts_v46.pdf), both parts:
+89% of half bars right, averaged over three runs with the notes shaken. The rules got 51%, and playing D throughout gets 59%. Its A and B are the other way round, because the recording starts on the second part.
+
+This was first scored against Snake River Reel's chart, the wrong tune, and reported as 98% for one part. The two tunes' chords happen to be alike there. Nothing was chosen using the right
+chart, but one part was looked at often while this was being built.
+
+**Live it still fails on this tune.** For the first minute and a half it invents a C part and changes its chords, and that's what a player sees.
 
 **Steadier.** A finished recording is worked out nine times with its notes shaken by up to 6 ms, and the version most of them agree on is kept
-(`settle.ts`). On that A part a single listen averages 82%. It takes two to four seconds on a fast computer, so longer on a phone.
+(`settle.ts`). It takes two to four seconds on a fast computer, so longer on a phone.
 
 **Live**, replaying the recordings as if they were happening, after the first 45 seconds:
 
@@ -265,6 +270,14 @@ four bars of it have been heard, or it plainly isn't the one expected. How firml
 new ones will do less well.
 
 **Not better:** our made-up tunes. They're random notes that suit a chord, and don't begin and end the way tunes do. Chords there are about where they were, a little lower with a guitar.
+
+## Tried next, not in the app
+
+**Beat This!** (MIT), in place of our beat finding: worse as first plugged in. Within 0.8 s, 47% of tapped changes against 100% for ours, and 53% of Spotted Pony's chords against 89%. Its beats
+are very steady on most of these, so how its beats were turned into running notes is the likelier fault. The small version, a tenth the size, did about the same.
+
+**Listening for the bass separately.** A second listen, with what's struck taken out and everything under 260 Hz four times louder, used only for the bass notes: Spotted Pony's chords go from 77% to 90%.
+(77% rather than 89% because the sound was brought in another way, so compare only these two.) Using that listen for everything was worse, 50%. One tune, and the best of five variants.
 
 ## Knowing a tune again
 

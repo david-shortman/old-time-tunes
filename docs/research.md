@@ -9,7 +9,7 @@ Looked up on 31 December 2026. Much of this comes from search results rather tha
 | Name a tune from a recording | [FolkFriend](https://github.com/TomWyllie/folkfriend) (GPL-3.0, runs on the phone, searches The Session), Tunepal, JigRipper, Tune Companion. [One of their makers](https://tunecompanion.com/guides/best-tune-finder-apps) puts them at 30 to 94% on their own test | Only against your own recordings. Theirs know thousands of tunes |
 | Chords from a recording | Large trained models such as [ChordFormer](https://arxiv.org/html/2502.11840v1), taught mostly on pop | A small network taught on folk tunes: 78% from the tune alone, on tunes it never saw |
 | Chords from a written folk melody | Published results on the same Nottingham tunes run from [about 58](https://archives.ismir.net/ismir2016/paper/000097.pdf) to [84%](https://arxiv.org/pdf/2405.05240), measured in different ways | 78% |
-| Finding the beat | [Beat This!](https://github.com/CPJKU/beat_this) (MIT), and a [live version](https://arxiv.org/abs/2611.34277) | Our own rules. Theirs is probably better |
+| Finding the beat | [Beat This!](https://github.com/CPJKU/beat_this) (MIT), and a [live version](https://arxiv.org/abs/2611.34277) | Our own rules. Theirs, as first plugged in, did worse |
 | Notes from sound | Basic Pitch (Apache-2.0), which we use. [MT3](https://github.com/magenta/mt3) (Apache-2.0) and YourMT3 (GPL-3.0) are much heavier | The same |
 | A live chart that finds an unknown tune's parts, bars and chords as it's played | We found none. Others show chords without the tune's shape, or follow a chart you give them | This is what's ours |
 
@@ -37,6 +37,7 @@ worth deciding.
 ## Next, in order
 
 1. **More tapped recordings.** Six is few, and most of tonight's choices were checked against the same ones. Ten new ones would say how good this really is.
-2. **Beat This!** in place of our beat finding. A small version may suit a phone. It's a download, so it needs a yes.
+2. **Hearing the bass by itself,** which helped on the one tune tried. See key-and-chords.md.
 3. **A real library**, by asking The Session or New Hampshire Country Dance, or by collecting jam tunes ourselves.
-4. **Learning from taps.** Once there are a few dozen tapped recordings, they can train the networks directly.
+4. **Beat This!** again, turning its beats into running notes more carefully.
+5. **Learning from taps.** Once there are a few dozen tapped recordings, they can train the networks directly.
