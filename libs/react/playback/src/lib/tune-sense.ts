@@ -23,6 +23,16 @@ export function unpack({ tables, bytes }: Packed): Tables {
       const byte = raw.charCodeAt(from++);
       at[i] = (byte > 127 ? byte - 256 : byte) * scale;
     }
+    // kept in the order `along` reads it, which is several times quicker
+    if (shape.length === 3) {
+      const [outs, ins, wide] = shape;
+      const was = at.slice();
+      let cell = 0;
+      for (let w = 0; w < wide; w++)
+        for (let o = 0; o < outs; o++)
+          for (let i = 0; i < ins; i++)
+            at[cell++] = was[(o * ins + i) * wide + w];
+    }
     found[name] = { shape, at };
   }
   return found;
@@ -44,7 +54,7 @@ function dense(t: Tables, name: string, x: Float32Array): Float32Array {
   return out;
 }
 
-/** Looks along the rows a few at a time. */
+/** Looks along the rows a few at a time. Its table goes by place, then what comes out, then what goes in. */
 function along(
   t: Tables,
   name: string,
@@ -61,10 +71,10 @@ function along(
     for (let w = 0; w < wide; w++) {
       const row = x[k * stride + w - pad];
       if (!row) continue;
+      let cell = w * outs * ins;
       for (let o = 0; o < outs; o++) {
         let sum = 0;
-        for (let i = 0; i < ins; i++)
-          sum += at[(o * ins + i) * wide + w] * row[i];
+        for (let i = 0; i < ins; i++) sum += at[cell++] * row[i];
         out[o] += sum;
       }
     }
