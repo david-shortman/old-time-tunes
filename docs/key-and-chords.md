@@ -169,6 +169,22 @@ G major, five part changes. The version on the phone, from before `asLateAsItCan
 
 So it helps live and overshoots a little on a finished recording.
 
+### A crooked one, 4:01 AM
+
+A tune with an extra beat after every two bars, tapped live. The finder supposed every phrase was 16 beats, so it named parts at random:
+A to E.
+
+Every straight recording from that night matches itself moved along by 64 running notes (one phrase) and 256 (once through). This one
+matched at a little over 36 and 144: nine-beat phrases, four of them to a time through. So the phrase length is now measured instead of supposed
+(`crookedPhrase` in `bars.ts`), and everything after it works as before.
+
+| Part changes, David | 168.9 | 182.6 | 196.2 | 210.0 | 223.6 | 236.9 |
+|---|---|---|---|---|---|---|
+| Live replay, off by, three runs | 0.1 to 0.5 | 0.1 to 1.2 | 0.3 to 1.5, one missed | 0.7 to 1.0 | 0.7 | 0.5 |
+
+It takes about 40 seconds to notice. It was built on this tune, so another crooked one is needed to test it. It can't help when only one
+part is crooked, or when the extra beats aren't in every phrase. The live chart still rewrites itself a lot on this one.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat

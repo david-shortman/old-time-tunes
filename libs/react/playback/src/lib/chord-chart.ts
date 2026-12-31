@@ -5,9 +5,11 @@
 import type { OTTNote } from '@ot-tunes/notes';
 import {
   countOf,
+  crookedPhrase,
   endingsOf,
   followPulse,
   layOut,
+  soundsAlike,
   type Layout,
   type LayoutChoice,
 } from './bars';
@@ -256,12 +258,16 @@ export type Listened = {
   melody: ReadonlyArray<OTTNote>;
   heard: ReadonlyArray<OTTNote>;
   pulse: number[];
+  /** running notes in a phrase, for a tune that's crooked all through */
+  phrase: number | null;
 };
 
 /** The slow, unchanging half of the work. Notes outside the tune, such as talking, are left out. */
 export function listen(
   melody: ReadonlyArray<OTTNote>,
-  everything: ReadonlyArray<OTTNote>
+  everything: ReadonlyArray<OTTNote>,
+  /** false to take it for an ordinary tune whatever it sounds like */
+  mayBeCrooked = true
 ): Listened {
   const tune = [...melody].sort(
     (a, b) => a.startTimeSeconds - b.startTimeSeconds
@@ -273,7 +279,19 @@ export function listen(
       n.startTimeSeconds > tune[0].startTimeSeconds - 0.3 &&
       n.startTimeSeconds < last.startTimeSeconds + last.durationSeconds
   );
-  return { melody: tune, heard, pulse: followPulse(tune, heard) };
+  let pulse = followPulse(tune, heard);
+  let phrase = mayBeCrooked
+    ? crookedPhrase(soundsAlike(tune, heard, pulse), pulse.length)
+    : null;
+  if (phrase) {
+    // phrases are whole beats long, which says exactly how fast it's going
+    const beats = Math.round(phrase / 4);
+    const step = (pulse[pulse.length - 1] - pulse[0]) / (pulse.length - 1);
+    if (Math.abs(phrase / 4 / beats - 1) > 0.005)
+      pulse = followPulse(tune, heard, (step * phrase) / 4 / beats);
+    phrase = beats * 4;
+  }
+  return { melody: tune, heard, pulse, phrase };
 }
 
 /** Fewest notes worth guessing from. */
@@ -327,12 +345,12 @@ export const keysFor = (l: Listened, layout: Layout, live = false) =>
   });
 
 function keyAndBars(l: Listened, choice?: LayoutChoice): Found {
-  const layout = layOut(l.melody, l.heard, l.pulse, choice);
+  const layout = layOut(l.melody, l.heard, l.pulse, choice, l.phrase);
   return { layout, keys: keysFor(l, layout, choice?.live) };
 }
 
 export function findChords(
-  { melody, heard, pulse }: Listened,
+  { melody, heard, pulse }: Omit<Listened, 'phrase'>,
   layout: Layout,
   key: ModalKey,
   byHand: ReadonlyArray<ByHand> = [],

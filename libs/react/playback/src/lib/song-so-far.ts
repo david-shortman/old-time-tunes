@@ -29,7 +29,12 @@ export function songSoFar(
   place: Ahead['place']
 ): Song {
   const { perBar } = chart;
-  const usual = (USUAL * chart.halves) / perBar;
+  /** bars in a phrase; the last is short in a crooked one */
+  const usual = Math.ceil(
+    (((layout.phrase ?? USUAL * layout.barLength) / layout.barLength) *
+      chart.halves) /
+      perBar
+  );
   const order: string[] = [];
   const times = new Map<string, number>();
   /** what to call each of the chart's parts, when that's not its own label */
@@ -40,7 +45,11 @@ export function songSoFar(
     else if (!PART.test(s.label)) {
       const bars = s.length / layout.barLength;
       const expected = nextPart(order);
-      if (s.label === '') label = bars > USUAL ? '' : 'A';
+      if (s.label === '')
+        label =
+          bars > (layout.phrase ?? USUAL * layout.barLength) / layout.barLength
+            ? ''
+            : 'A';
       // the start of what should be a part we know: it isn't a new one until it proves to be
       else if (expected && i === layout.sections.length - 1) label = null;
       else label = LETTERS[new Set(order).size] ?? '';

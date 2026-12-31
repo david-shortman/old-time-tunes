@@ -83,12 +83,14 @@ function agreedStep(run: number, heard: ReadonlyArray<OTTNote>): number {
  */
 export function followPulse(
   melody: ReadonlyArray<OTTNote>,
-  heard: ReadonlyArray<OTTNote>
+  heard: ReadonlyArray<OTTNote>,
+  /** seconds, when the pace is already known */
+  known?: number
 ): number[] {
   if (melody.length < 4) return melody.map((n) => n.startTimeSeconds);
-  let running = agreedStep(runningNote(melody), heard);
+  let running = known ?? agreedStep(runningNote(melody), heard);
   // nobody plays bars this short: it's counting twice for each note
-  if (running < QUICKEST) running *= 2;
+  if (!known && running < QUICKEST) running *= 2;
   const step = running * FPS;
   const from = melody[0].startTimeSeconds - 0.05;
   const last = melody[melody.length - 1];
@@ -138,6 +140,8 @@ export type Layout = {
   barLength: number;
   /** the pulse the first full bar starts on */
   firstBar: number;
+  /** running notes in a phrase, when the tune is crooked all the way through */
+  phrase?: number;
   /** the parts in the order they're played, covering every bar. One unlabelled section if we can't tell. */
   sections: Section[];
 };
@@ -220,9 +224,9 @@ export function nextPart(played: ReadonlyArray<string>): string | null {
  * How alike two stretches sound, from about 0 for different music to 1 for the same. It compares everything that
  * sounded, not only the tune: at a jam no single line can be picked out for long, but the whole of it still repeats.
  */
-type Alike = (a: number, b: number, length: number) => number;
+export type Alike = (a: number, b: number, length: number) => number;
 
-function soundsAlike(
+export function soundsAlike(
   melody: ReadonlyArray<OTTNote>,
   heard: ReadonlyArray<OTTNote>,
   pulse: number[]
@@ -294,6 +298,47 @@ function soundsAlike(
     );
     return both ? Math.max(0, (total[x + length] - total[x]) / both) : 0;
   };
+}
+
+/** Running notes in the phrase most tunes are made of: sixteen beats, played twice, then another played twice. */
+export const USUAL_PHRASE = 64;
+
+/**
+ * How long this tune's phrases are, in running notes. Straight tunes come round every 64 and, once through, every 256.
+ * A crooked one has a beat or two more or less in every phrase, and comes round at that instead. Null when it's an
+ * ordinary tune or there isn't enough to say.
+ */
+export function crookedPhrase(alike: Alike, end: number): number | null {
+  const again = (lag: number) => {
+    let sum = 0;
+    let count = 0;
+    for (let a = 0; a + lag + 32 <= end; a += 16, count++)
+      sum += Math.max(...[-1, 0, 1].map((off) => alike(a, a + lag + off, 32)));
+    return count > 2 ? sum / count : 0;
+  };
+  const both = (whole: number) => {
+    const [time, phrase] = [again(whole), again(Math.round(whole / 4))];
+    return time > 0.3 && phrase > 0.15 ? time + phrase : 0;
+  };
+  const most = (from: number, to: number) => {
+    let best = { whole: 0, score: 0 };
+    for (let whole = from; whole <= to && whole + 80 <= end; whole++) {
+      const score = both(whole);
+      if (score > best.score) best = { whole, score };
+    }
+    return best;
+  };
+  const straight = Math.max(
+    ...[248, 252, 256, 260, 264].map((w) =>
+      w + 80 <= end ? again(w) + again(64) : 0
+    )
+  );
+  // three-time has phrases of 48, and is found by its bars. Close to 64, it's a part with a beat or two put in
+  // somewhere, which `cut` follows better.
+  const found = [most(104, 172), most(212, 226), most(304, 330)].reduce(
+    (a, b) => (b.score > a.score ? b : a)
+  );
+  return found.score > straight + 0.3 ? found.whole / 4 : null;
 }
 
 /** The start tells parts apart. Many tunes end both parts the same way. */
@@ -459,9 +504,12 @@ export function layOut(
   melody: ReadonlyArray<OTTNote>,
   heard: ReadonlyArray<OTTNote>,
   pulse: number[],
-  choice: LayoutChoice = {}
+  choice: LayoutChoice = {},
+  phrase: number | null = null,
+  alike = soundsAlike(melody, heard, pulse)
 ): Layout {
-  const alike = soundsAlike(melody, heard, pulse);
+  /** how long a part should be */
+  const sizeOf = (bar: number) => phrase ?? 8 * bar;
   const slots = slotsOf(melody, pulse);
   const usual =
     slots.reduce((s, x) => s + x.starts, 0) / (slots.length || 1) || 1;
@@ -485,7 +533,11 @@ export function layOut(
     parts: null as ReturnType<typeof cut> | null,
   };
 
-  for (const barLength of choice.barLength ? [choice.barLength] : [8, 6]) {
+  for (const barLength of choice.barLength
+    ? [choice.barLength]
+    : phrase
+    ? [8]
+    : [8, 6]) {
     const starts =
       choice.firstBar !== undefined
         ? [choice.firstBar]
@@ -500,13 +552,13 @@ export function layOut(
           : firstBar <= barLength / 2
           ? 0.12
           : 0.2 + 0.1 * (firstBar / barLength);
-      for (const bars of choice.live ? [8] : [8, 4]) {
+      for (const bars of choice.live || phrase ? [8] : [8, 4]) {
         const parts = cut(
           alike,
           slots.length,
           firstBar,
           barLength,
-          bars * barLength
+          bars === 8 ? sizeOf(barLength) : bars * barLength
         );
         const strong: number[] = [];
         const middle: number[] = [];
@@ -557,20 +609,25 @@ export function layOut(
     const at = (from: number) => ({
       barLength: bar,
       firstBar: from,
-      parts: cut(alike, slots.length, from, bar, 8 * bar),
+      parts: cut(alike, slots.length, from, bar, sizeOf(bar)),
     });
     const phases = [...new Set([was.firstBar, held].filter((x) => x >= 0))];
     const tries = phases
-      .flatMap((x) => Array.from({ length: 8 }, (_, k) => (x % bar) + k * bar))
-      .filter((from) => slots.length - from > 24 * bar)
+      .flatMap((x) =>
+        Array.from(
+          { length: Math.ceil(sizeOf(bar) / bar) },
+          (_, k) => (x % bar) + k * bar
+        )
+      )
+      .filter((from) => slots.length - from > 3 * sizeOf(bar))
       .map(at);
-    const usual = Array.from({ length: 8 * bar }, (_, from) => from)
-      .filter((from) => slots.length - from > 24 * bar)
+    const usual = Array.from({ length: sizeOf(bar) }, (_, from) => from)
+      .filter((from) => slots.length - from > 3 * sizeOf(bar))
       .flatMap((from) =>
         FORMS.map((form) => ({
           barLength: bar,
           firstBar: from,
-          parts: follow(alike, slots.length, from, 8 * bar, form),
+          parts: follow(alike, slots.length, from, sizeOf(bar), form),
         }))
       )
       .sort((a, b) => b.parts.apart - a.parts.apart);
@@ -584,7 +641,7 @@ export function layOut(
       let [same, sames, other, others] = [0, 0, 0, 0];
       p?.turns.forEach((x, i) =>
         p.turns.slice(0, i).forEach((y) => {
-          const s = alike(x.from, y.from, 8 * bar);
+          const s = alike(x.from, y.from, sizeOf(bar));
           if (x.part === y.part) [same, sames] = [same + s, sames + 1];
           else [other, others] = [other + s, others + 1];
         })
@@ -603,7 +660,7 @@ export function layOut(
       );
     };
     const now =
-      held >= 0 && slots.length - held > 24 * bar
+      held >= 0 && slots.length - held > 3 * sizeOf(bar)
         ? tries
             .filter((t) => Math.abs(t.firstBar - held) < 2)
             .reduce((a, t) => (worth(t) > worth(a) ? t : a), at(held))
@@ -627,14 +684,14 @@ export function layOut(
     const { turns } = parts;
     // not in a waltz, or a crooked tune, where a part's length is part of what was found
     const plain = turns.filter(
-      ({ length }) => Math.abs(length - 8 * bar) <= 3
+      ({ length }) => Math.abs(length - sizeOf(bar)) <= 3
     ).length;
     if (bar !== 8 || plain < turns.length * 0.7) return was;
     const apart = (by: number) => {
       let [same, sames, other, others] = [0, 0, 0, 0];
       turns.forEach((x, i) =>
         turns.slice(Math.max(0, i - 6), i).forEach((y) => {
-          const s = alike(x.from + by, y.from + by, 8 * bar);
+          const s = alike(x.from + by, y.from + by, sizeOf(bar));
           if (x.part === y.part) [same, sames] = [same + s, sames + 1];
           else [other, others] = [other + s, others + 1];
         })
@@ -653,7 +710,8 @@ export function layOut(
     while (last + 1 < each.length && each[last + 1] >= most * STILL_ITSELF)
       last++;
     // back to a bar line, the way they were found to fall
-    const by = Math.floor(moves[last] / bar) * bar;
+    const line = phrase ? bar / 2 : bar;
+    const by = Math.floor(moves[last] / line) * line;
     if (!by || firstBar + by < 0) return was;
     // live, where it already is has to be plainly wrong before the whole chart shifts
     const here = moves.indexOf(0);
@@ -716,7 +774,7 @@ export function layOut(
       from: firstBar - before,
       length: before,
     });
-  return { barLength, firstBar, sections };
+  return { barLength, firstBar, sections, ...(phrase ? { phrase } : {}) };
 }
 
 /** The note that closes each part, as MIDI numbers: the last long one before the next part. */

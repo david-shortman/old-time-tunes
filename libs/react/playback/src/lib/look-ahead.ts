@@ -60,7 +60,7 @@ export function lookAhead(
    * except the last bar, which is only half heard.
    */
   function firstTime(from: number): Ahead {
-    const eight = 8 * layout.barLength;
+    const eight = layout.phrase ?? 8 * layout.barLength;
     // more than eight bars without a repeat: count on from the latest eight
     const start = from + Math.floor((at - from) / eight) * eight;
     const label = sections[sections.length - 1].label;
@@ -68,18 +68,20 @@ export function lookAhead(
     const cells = chart.parts[part].cells;
     const offset = Math.round((start - from) / size);
     const heard = Math.floor((pulse.length - 1 - start) / size);
-    const half = 4 * chart.halves;
+    const cellsIn = Math.round(eight / size);
+    // a crooked phrase has no middle to echo
+    const half = layout.phrase ? cellsIn : 4 * chart.halves;
     const guess = (i: number): Chord => {
       const cell = cells[offset + i];
       if (i < heard && cell) return cell.chord;
-      if (i >= 7 * chart.halves) return home;
+      if (i >= cellsIn - chart.halves) return home;
       if (i >= half) return guess(i - half);
       return cell?.sure ? cell.chord : home;
     };
     const i = Math.floor((at - start) / size);
     const chord = guess(i);
     let next: Ahead['next'] = null;
-    for (let k = i + 1; k < 2 * half && !next; k++)
+    for (let k = i + 1; k < cellsIn && !next; k++)
       if (!sameChord(guess(k), chord))
         next = { chord: guess(k), beats: (start + k * size - at) / count.beat };
     return {

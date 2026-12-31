@@ -126,6 +126,32 @@ describe('finding the bars and parts', () => {
     expect(right(cases(options), ok)).toBeGreaterThanOrEqual(0.85);
   });
 
+  it('knows an extra beat in every phrase from an ordinary tune', () => {
+    // two bars of four and one beat over, as in a tune from a jam: cut a beat's worth out of a made-up one
+    const { tune } = cases({
+      guitar: true,
+      timesThrough: 3,
+      barSeconds: 1.2,
+    })[0];
+    const beat = 0.6;
+    const phrase = 8 * 1.2;
+    const start = tune.bars[0];
+    const squeeze = (ns: typeof tune.melody) =>
+      ns.flatMap((n) => {
+        const into = (n.startTimeSeconds - start) / phrase;
+        const which = Math.floor(into + 1e-3);
+        if (which < 0 || into - which > 1 - (7 * beat) / phrase) return [];
+        return [
+          { ...n, startTimeSeconds: n.startTimeSeconds - which * 7 * beat },
+        ];
+      });
+    const l = listen(squeeze(tune.melody), squeeze(tune.heard));
+    expect(l.phrase).toBe(36);
+    expect(findKey(l).layout.phrase).toBe(36);
+    for (const c of cases({ guitar: true }, 2))
+      expect(hear(c.tune).phrase).toBeNull();
+  });
+
   it('finds where parts really begin when the recording starts partway through one', () => {
     const joined = cases({ guitar: true, timesThrough: 3 }, 3).map(
       ({ tune }) => {

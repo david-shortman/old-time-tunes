@@ -38,11 +38,13 @@ export class Follower {
   latest: Understood | null = null;
   private held: ModalKey | null = null;
   private doubts = 0;
+  private crooked = false;
 
   reset() {
     this.latest = null;
     this.held = null;
     this.doubts = 0;
+    this.crooked = false;
   }
 
   /** `seconds`: how much has been listened to. */
@@ -62,7 +64,11 @@ export class Follower {
     }
     if (melody.length < ENOUGH_NOTES) return { silence };
 
-    const l = listen(melody, heard);
+    // once could be chance, and taking a straight tune for crooked upsets the whole chart
+    let l = listen(melody, heard);
+    const crooked = l.phrase !== null;
+    if (crooked && !this.crooked) l = listen(melody, heard, false);
+    this.crooked = crooked;
     const was = this.latest;
     const { keys, layout } = findKey(l, {
       live: true,
