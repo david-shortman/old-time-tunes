@@ -137,6 +137,26 @@ recordings now use a smaller one, and it's right in 19 of 20. That was tuned on 
 - **The lines are about 0.4 s after his taps, all the way through.** That's either us being a beat late or the phone's recording
   starting later than its clock. Tapping the same tune on playback would tell which.
 
+### The first live test, 3:45 AM
+
+Listening on an iPhone while David tapped. The app had all five part changes in the right order, each about 1.25 s early, which is one
+of our bars. How well the parts can be told apart hardly changes if they start early, because A and B often end alike, but it drops
+soon after the true start. So now **a part starts as late as it can without losing its opening** (`asLateAsItCan`).
+
+| Part changes within 0.8 s, 8 nudged runs | Before | Now |
+|---|---|---|
+| 3:45 AM | 0 of 40 | 40 of 40 |
+| 3:34 AM | 48 of 48 | 48 of 48 |
+| Unknown 2 | 18 of 24 | 18 of 24 |
+| Unknown 1, marked to the second | 0 of 16 | 0 of 16, about 2 s late |
+| Made up, joined anywhere | 72 of 72 | 67 of 72 |
+
+These are the recordings it was tuned on. **Live it's still not good:** replaying 3:45, most changes come 0.5 to 1.5 s off, and the
+chart rewrites itself more than it should.
+
+Taps were less even while the phone was also listening (37 ms off a steady beat against 25, and one 350 ms late while the listener
+loaded), so don't read much into differences smaller than that.
+
 ## Tapping along
 
 On a tune's chart, **Tap along** plays it back with two zones: the top for the "one", the bottom for A, B or C starting. Taps beat

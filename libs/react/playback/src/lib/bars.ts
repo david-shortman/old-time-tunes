@@ -386,6 +386,9 @@ const JOINED_LATE = 0.07;
  */
 const HEARD_IT_ALL = 0.02;
 const AT_REST = 0.06;
+/** How much of the difference between parts a start may lose and still count as just as good. */
+const STILL_ITSELF = 0.95;
+const LOST_ITSELF = 0.88;
 
 /** How old-time tunes usually go, from wherever the listening began. */
 const FORMS = ['AABB', 'ABBA', 'ABAB'];
@@ -535,7 +538,8 @@ export function layOut(
     }
   }
 
-  if (choice.firstBar === undefined && best.parts) best = joinedLate(best);
+  if (choice.firstBar === undefined && best.parts)
+    best = asLateAsItCan(joinedLate(best));
   const { barLength, firstBar, parts } = best;
 
   /**
@@ -610,6 +614,66 @@ export function layOut(
       worth(now) + (choice.live || bar !== 8 ? JOINED_LATE : HEARD_IT_ALL)
       ? better
       : now;
+  }
+
+  /**
+   * Parts often end alike, so starting a little early costs nothing: it only takes in a bit of the shared ending. Start
+   * late, though, and a part loses the opening that makes it itself. So of the starting points that tell the parts apart
+   * about equally well, the true one is near the last.
+   */
+  function asLateAsItCan(was: typeof best): typeof best {
+    const { barLength: bar, firstBar, parts } = was;
+    if (!parts || parts.known.length < 2 || parts.turns.length < 4) return was;
+    const { turns } = parts;
+    // not in a waltz, or a crooked tune, where a part's length is part of what was found
+    const plain = turns.filter(
+      ({ length }) => Math.abs(length - 8 * bar) <= 3
+    ).length;
+    if (bar !== 8 || plain < turns.length * 0.7) return was;
+    const apart = (by: number) => {
+      let [same, sames, other, others] = [0, 0, 0, 0];
+      turns.forEach((x, i) =>
+        turns.slice(Math.max(0, i - 6), i).forEach((y) => {
+          const s = alike(x.from + by, y.from + by, 8 * bar);
+          if (x.part === y.part) [same, sames] = [same + s, sames + 1];
+          else [other, others] = [other + s, others + 1];
+        })
+      );
+      return sames > 1 && others > 1 ? same / sames - other / others : 0;
+    };
+    const moves = Array.from(
+      { length: 4 * bar + 1 },
+      (_, i) => i - 2 * bar
+    ).filter((by) => firstBar + by >= 0);
+    const each = moves.map(apart);
+    const most = Math.max(...each);
+    if (most <= 0) return was;
+    const peak = each.indexOf(most);
+    let last = peak;
+    while (last + 1 < each.length && each[last + 1] >= most * STILL_ITSELF)
+      last++;
+    // back to a bar line, the way they were found to fall
+    const by = Math.floor(moves[last] / bar) * bar;
+    if (!by || firstBar + by < 0) return was;
+    // live, where it already is has to be plainly wrong before the whole chart shifts
+    const here = moves.indexOf(0);
+    if (
+      choice.live &&
+      choice.before &&
+      Math.abs(pulse[firstBar] - choice.before.seconds) < 0.1 &&
+      (by > 0 ? each[here + by] < most * 0.98 : each[here] > most * LOST_ITSELF)
+    )
+      return was;
+    return {
+      ...was,
+      firstBar: firstBar + by,
+      parts: {
+        ...parts,
+        turns: turns.map((t) => ({ ...t, from: t.from + by })),
+        known: parts.known.map((k) => ({ ...k, first: k.first + by })),
+        next: parts.next + by,
+      },
+    };
   }
 
   const sections: Section[] = [];
